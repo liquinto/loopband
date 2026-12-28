@@ -98,7 +98,7 @@ export function flatView(box, points, { dragged, open }) {
   box.append(el);
   const map = makeMap(el), move = drawRoute(map, points), bounds = L.latLngBounds(points.map(p => p.slice(0, 2)));
   const weather = new Air(box);
-  let here = points[0].slice(0, 2), following = false, spots = [], mates = [], shown = [], ghost = null;
+  let here = points[0].slice(0, 2), following = false, spots = [], mates = [], shown = [];
   map.on("dragstart", () => { following = false; dragged(); });
   const pins = () => {
     shown.splice(0).forEach(p => p.remove());
@@ -123,11 +123,6 @@ export function flatView(box, points, { dragged, open }) {
     mates(list) {
       mates.forEach(p => p.remove());
       mates = labels(list).map(([m, el]) => L.marker(pointAt(points, m.at_km)[0], { icon: L.divIcon({ className: "mate", html: el, iconSize: [16, 16] }), interactive: false, keyboard: false, zIndexOffset: 900 }).addTo(map));
-    },
-    ghost(km) {  // null takes it away
-      if (km === null) { ghost?.remove(); ghost = null; return; }
-      ghost ??= L.marker(here, { icon: L.divIcon({ className: "walker ghost", html: "<span></span>", iconSize: [24, 24] }), interactive: false, keyboard: false, zIndexOffset: 800 }).addTo(map);
-      ghost.setLatLng(pointAt(points, km)[0]);
     },
     places(list) { spots = list; pins(); },
     look(look) {
@@ -271,7 +266,7 @@ export async function walkView(box, points, { dragged, open, failed, slow }, loo
   map.on("webglcontextlost", () => failed());
 
   let ready = false, following = false, busy = false, at = null, from = 0, to = 0, started = 0, takes = 1000, turn = heading(points, 0);
-  let spots = [], pins = [], mates = [], pinned = null, planted = null, frame = null, ghost = null, before = 0, drawn = 0, frames = 0, late = 0, stopped;
+  let spots = [], pins = [], mates = [], pinned = null, planted = null, frame = null, before = 0, drawn = 0, frames = 0, late = 0, stopped;
   const figure = document.createElement("div");
   figure.className = "person";
   figure.innerHTML = WALKER;
@@ -436,26 +431,6 @@ export async function walkView(box, points, { dragged, open, failed, slow }, loo
         return new Marker({ element: hold }).setLngLat(place(m.at_km)).addTo(map);
       });
     },
-    ghost(km) {  // null takes it away
-      cancelAnimationFrame(ghost?.frame);
-      if (km === null) { ghost?.marker.remove(); ghost = null; return; }
-      if (!ghost) {
-        const el = document.createElement("div");
-        el.className = "person ghost walking";
-        el.innerHTML = WALKER;
-        el.style.zIndex = 1;
-        ghost = { at: km, marker: new Marker({ element: el, anchor: "bottom", offset: [0, 5] }).setLngLat(place(km)).addTo(map) };
-      }
-      const from = Math.abs(km - ghost.at) > 0.2 || calm.matches ? km : ghost.at, since = performance.now(), g = ghost;
-      g.marker.getElement().classList.toggle("walking", Math.abs(km - from) > 1e-6);
-      g.marker.getElement().classList.toggle("far", !following);
-      const glide = now => {
-        const t = Math.min(1, Math.max(0, now - since) / 1000);
-        g.marker.setLngLat(place(g.at = from + (km - from) * t));
-        if (t < 1) g.frame = requestAnimationFrame(glide);
-      };
-      glide(since);
-    },
     places(list) { spots = list; drawPins(true); },
     look(next) {
       weather.look = next;
@@ -466,7 +441,6 @@ export async function walkView(box, points, { dragged, open, failed, slow }, loo
     },
     remove() {
       cancelAnimationFrame(frame);
-      cancelAnimationFrame(ghost?.frame);
       clearTimeout(stopped);
       watch.disconnect();
       weather.remove();

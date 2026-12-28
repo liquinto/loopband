@@ -27,7 +27,6 @@ Accounts and walks are kept in [Supabase](https://supabase.com). There is no bui
   distances and shared routes. Nobody else does. At home you can see who walks the most
   this week, and race: first to walk a distance, or first to reach a place on a route that
   you walk together.
-- **Your ghost** shows on the map where you were at this point in your previous walk.
 - **Your year in a picture**, under Log, has your kilometres, favourite places and a map of
   everywhere you walked, to share or save.
 - **Social**: share a walk or a part of it, with its map and postcards. The people in your
@@ -48,7 +47,7 @@ Weather: a 20 km/h headwind costs 12% progress, a 20 km/h tailwind gives 6%, rai
 | `docs/js/services.js` | Places, routes, weather, Wikipedia, map tiles, street photos |
 | `docs/js/treadmill.js` | Bluetooth: reading the belt, start, stop and speed |
 | `docs/js/maps.js`, `sky.js` | The flat and 3D maps, daylight, seasons and weather |
-| `docs/js/ghost.js`, `year.js` | The walk before this one, and the year in a picture |
+| `docs/js/year.js` | The year in a picture |
 | `docs/js/weather.js`, `achievements.js`, `geo.js` | Game rules and geometry |
 | `docs/data/` | The ready-made routes and their postcards |
 | `supabase/` | The database with its access rules, and the functions for signing up and for a new password |

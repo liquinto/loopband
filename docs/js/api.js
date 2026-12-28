@@ -208,7 +208,7 @@ async function withTexts(list) {
 
 // ---------- routes ----------
 
-const WALK = "id, route_id, at, source, belt_km, minutes, from_km, to_km, headwind, weather";  // not the trace, which is long
+const WALK = "id, route_id, at, source, belt_km, minutes, from_km, to_km, headwind, weather";
 const SUMMARY = "id, start_name, end_name, total_km, at_km, near, created_at, completed_at, title, emoji, ready_key, use_weather, stops, party";
 export const GONE = "This route doesn't exist any more.";
 const points = new Map();  // the lines of routes; they never change
@@ -376,7 +376,7 @@ export function collected(walks) {
 }
 
 /** Move along the route. The same walk sent twice counts once. */
-export async function saveWalk(id, { client_id, km, minutes, source, trace = null }) {
+export async function saveWalk(id, { client_id, km, minutes, source }) {
   number(km, "the distance in km", 0.01, 100);
   if (minutes !== null) number(minutes, "the time in minutes", 0, 1440);
   const line = await pointsOf(id);
@@ -385,7 +385,7 @@ export async function saveWalk(id, { client_id, km, minutes, source, trace = nul
     const weather = route.use_weather && !route.completed_at ? await services.currentWeather(geo.position(line, route.at_km)) : null;
     const [to, wind] = advance(line, route.at_km, km, weather);
     const [before, wins] = await Promise.all([history(), won()]);
-    const saved = await ask(db.rpc("save_walk", { route: id, walk: { client_id, at: localTime(), source, belt_km: km, minutes, from_km: route.at_km, to_km: to, headwind: wind, weather, trace } }));
+    const saved = await ask(db.rpc("save_walk", { route: id, walk: { client_id, at: localTime(), source, belt_km: km, minutes, from_km: route.at_km, to_km: to, headwind: wind, weather } }));
     if (saved.moved) continue;  // another device saved a walk just now
     if (saved.again) return { walk: saved.walk, arrived: saved.walk.to_km >= route.total_km, earned: [], postcards: [], races: [] };
     // The walk is safe now. What it earned is a nicety, so don't fail on that.
@@ -444,9 +444,6 @@ export async function yearOf(year) {
   }
   return { ...result, lines, years: [...new Set(walks.map(w => Number(w.at.slice(0, 4))))].sort((a, b) => b - a) };
 }
-
-/** Your latest walk that says how long it took, for the ghost. */
-export const lastPace = async () => (await ask(db.from("walks").select("belt_km, minutes, trace").gte("belt_km", 0.1).or("minutes.gt.0,trace.not.is.null").order("id", { ascending: false }).limit(1)))[0] ?? null;
 
 // ---------- challenges at home ----------
 

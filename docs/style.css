@@ -317,9 +317,6 @@ dialog::backdrop { background: rgb(12 30 60 / .55); }
 }
 #toast:empty { display: none; }
 .code { font-size: 1.3rem; letter-spacing: .06em; }
-.ghost svg { opacity: .55; filter: grayscale(1) brightness(1.25) drop-shadow(0 0 3px #fff); }
-.walker.ghost span { background: #7d8ca0; box-shadow: 0 0 0 2px #7d8ca0; opacity: .75; }
-.gap-line { font-weight: 700; }
 .race { display: grid; gap: .5rem; border-top: 1px solid var(--line); padding-top: .9rem; }
 .race li { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; }
 .race li .track { grid-column: 1 / -1; height: 10px; margin-top: 2px; }
@@ -344,23 +341,24 @@ legend { padding: 0; font-weight: 700; margin-bottom: .3rem; }
 
 /* the walking screen on a phone: one slim bar, so the route and the places get the room */
 @media (max-width: 40rem), (orientation: landscape) and (max-height: 30rem) {
-  .tour .live { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .4rem; border-top-width: 3px; padding: .4rem max(.6rem, env(safe-area-inset-right)) max(.4rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); }
+  .tour .live { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .4rem; border-top-width: 2px; padding: .25rem max(.6rem, env(safe-area-inset-right)) max(.25rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); }
   .tour .go { display: contents; }
   .tour .figures { flex: 1 1 0; min-width: 5rem; white-space: nowrap; }
-  .tour .big { font-size: 1.65rem; }
-  .tour .big small { font-size: .85rem; }
-  .tour .figures p + p { font-size: .85rem; line-height: 1.25; }
-  .wordy { display: none; }
-  .tour .live button { min-height: 2.75rem; padding: .3rem .8rem .2rem; font-size: 1rem; }
-  .tour .speed { grid-template-columns: 2.75rem 2.3rem 2.75rem; gap: .15rem; }
+  .tour .big { font-size: 1.35rem; line-height: 1.1; }
+  .tour .big small { font-size: .8rem; }
+  .tour .figures p + p { font-size: .8rem; line-height: 1.1; }
+  .tour .live button { position: relative; min-height: 2.25rem; padding: .2rem .8rem .1rem; font-size: 1rem; }
+  .tour .live button::after { content: ""; position: absolute; inset: -.35rem -.15rem; }  /* a finger may land just beside it */
+  .tour .speed { grid-template-columns: 2.6rem 2.1rem 2.6rem; gap: .2rem; }
   .tour .speed button { padding: 0; font-size: 1.4rem; }
-  .tour .speed b { font-size: 1.15rem; line-height: 1; }
-  .tour .speed small { display: block; font-size: .72rem; font-weight: 500; color: var(--soft); }
-  .tour .live .go .stop { min-width: 0; min-height: 2.75rem; padding-inline: .7rem; font-size: 1.1rem; }
+  .tour .speed b { font-size: 1.05rem; line-height: 1; }
+  .tour .speed small { display: block; font-size: .68rem; font-weight: 500; color: var(--soft); }
+  .tour .live .go .stop { min-height: 2.25rem; padding-inline: .8rem; font-size: 1.05rem; }
   .tour .live .more { display: none; padding: 0; width: 2rem; border-color: transparent; font-size: 1.4rem; }
   .tour .moving .more { display: inline-flex; }
   .tour .live .notes { flex-basis: 100%; font-size: .9rem; line-height: 1.3; gap: 0 1rem; }
-  .tour .notes button { min-height: 2.5rem; font-size: .95rem; }
+  .tour .notes button { font-size: .95rem; padding-inline: 0; }
+  .tour .state { flex: 1 1 12rem; }
   .tour .finish:disabled, .tour .moving:not(.open) .finish, .tour .moving:not(.open) .options, .tour .moving .state { display: none; }
   .tour .moving.open .finish { order: 1; flex: 1 1 100%; }
   .tour .moving.open .notes { order: 2; }
@@ -377,4 +375,3 @@ legend { padding: 0; font-weight: 700; margin-bottom: .3rem; }
 /* keep some of the photo in sight when there is little height, or when the extra buttons are open */
 @media (max-width: 40rem) and (max-height: 38rem) { .tour .tale { -webkit-line-clamp: 3; } }
 @media (max-width: 40rem), (orientation: landscape) and (max-height: 30rem) { .tour:has(.live.open) .tale { -webkit-line-clamp: 2; } }
-@media (max-width: 23rem) { .tour .figures p + p { font-size: .8rem; } }

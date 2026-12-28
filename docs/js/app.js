@@ -1,5 +1,4 @@
 import * as api from "./api.js";
-import * as past from "./ghost.js";
 import { can3d, drawRoute, flatView, heading, icon, makeMap, offset, pointAt, walkView } from "./maps.js";
 import { clockText, scene } from "./sky.js";
 import { hasBluetooth, Treadmill } from "./treadmill.js";
@@ -106,10 +105,10 @@ const live = {
 // ---------- the walk that the treadmill counts ----------
 
 // Kept while you look at other screens, and on this device in case the page closes.
-let belt = null;  // {route, id, treadmill, trace}
+let belt = null;  // {route, id, treadmill}
 const beltKey = () => `belt:${user.id}`;
 const storedBelt = () => { try { return JSON.parse(localStorage.getItem(beltKey())); } catch { return null; } };
-const keepBelt = () => localStorage.setItem(beltKey(), JSON.stringify({ route: belt.route, id: belt.id, trace: belt.trace, counter: belt.treadmill.counter }));
+const keepBelt = () => localStorage.setItem(beltKey(), JSON.stringify({ route: belt.route, id: belt.id, counter: belt.treadmill.counter }));
 function letGo() {
   belt?.treadmill.end();
   belt = null;
@@ -120,7 +119,7 @@ function pickUpBelt(route) {
   if (belt) return belt.route === route;
   const old = storedBelt();
   if (old?.route !== route) return false;
-  belt = { route, id: old.id, trace: old.trace ?? [], treadmill: new Treadmill() };
+  belt = { route, id: old.id, treadmill: new Treadmill() };
   belt.treadmill.begin(old.counter);
   return true;
 }
@@ -572,7 +571,7 @@ function saveWalkDialog(route, source, start, done) {
       busy(save, error, async () => {
         const [walked, time] = [read(distance), read(minutes)];
         if (Number.isNaN(walked) || Number.isNaN(time)) throw new Error("Use only numbers, for example 3.5.");
-        const r = await api.saveWalk(route.id, { client_id: id, km: walked, minutes: time, source, trace: past.finish(start.trace, start.ms / 1000, start.km, walked) });
+        const r = await api.saveWalk(route.id, { client_id: id, km: walked, minutes: time, source });
         d.close();
         done(r);
       });
@@ -766,39 +765,10 @@ async function routeScreen(current, id) {
     map.show(myKm);
     map.mates(others);
     map.places(places);
-    if (ghostAt !== null) map.ghost(ghostAt);
     map.follow(following);
     setLook();
     label();
   }
-
-  // ---------- the ghost: you, on your previous walk ----------
-
-  let earlier = null, ghostAt = null;
-  const gapLine = h("p", { class: "gap-line num", hidden: true });
-  const ghostSwitch = h("button", { type: "button", class: "quiet", hidden: true, onclick: () => {
-    localStorage.setItem("ghost", localStorage.getItem("ghost") === "off" ? "on" : "off");
-    haunt(...lastStep);
-  } });
-  let lastStep = [0, 0];
-  /** Move the ghost along to where you were after this many seconds. km is what you walked now. */
-  const haunt = (seconds, walked) => {
-    lastStep = [seconds, walked];
-    const on = earlier && localStorage.getItem("ghost") !== "off";
-    ghostSwitch.hidden = !earlier;
-    ghostSwitch.textContent = on ? "Hide my ghost" : "Show my ghost";
-    gapLine.hidden = !on || seconds < 5;
-    ghostAt = on ? Math.min(route.total_km, route.at_km + earlier.at(seconds) * (conditions?.factor ?? 1)) : null;
-    map?.ghost(ghostAt);
-    if (!on) return;
-    const gap = walked - earlier.at(seconds), far = Math.abs(gap) < 0.995 ? `${Math.round(Math.abs(gap) * 1000)} m` : km(Math.abs(gap));
-    const [short, rest] = seconds > earlier.seconds ? [`Last time: ${km(earlier.km)}`, ""]
-      : Math.abs(gap) < 0.005 ? ["Side by side", " with your last walk"] : gap > 0 ? [`${far} ahead`, " of your last walk"] : [`${far} behind`, " your last walk"];
-    gapLine.replaceChildren(short, h("span", { class: "wordy" }, rest));  // a phone shows only the first part
-  };
-  const wakeGhost = () => {
-    if (!earlier) api.lastPace().then(w => { if (w && current()) earlier = past.follow(w); }).catch(() => {});  // the next second shows it
-  };
 
   // ---------- what is around you ----------
 
@@ -989,8 +959,6 @@ async function routeScreen(current, id) {
     clearInterval(ticking);
     awake(false);
     quiet();
-    ghostAt = null;
-    map?.ghost(null);
     show(route.at_km);
     follow(false);
     split.classList.remove("moving");
@@ -1002,7 +970,7 @@ async function routeScreen(current, id) {
         const elsewhere = belt && belt.route !== id ? belt.route : storedBelt()?.route;
         if (elsewhere && elsewhere !== id) return confirmDialog("You're still walking another route", "Finish or discard that walk first.", "Go to that walk", () => { location.hash = `#/route/${elsewhere}`; });
         if (!hasBluetooth()) return bluetoothDialog(bySpeed);
-        belt = { route: id, id: newId(), trace: [], treadmill: new Treadmill() };
+        belt = { route: id, id: newId(), treadmill: new Treadmill() };
         belt.treadmill.begin();
         withTreadmill(belt.treadmill.choose());
       }) }, "Start walking"),
@@ -1011,7 +979,6 @@ async function routeScreen(current, id) {
 
   const closeUp = () => {
     awake(true);
-    wakeGhost();
     split.classList.add("moving");
     split.append(action);
     tour(true);
@@ -1040,7 +1007,7 @@ async function routeScreen(current, id) {
     const moving = () => ["starting", "running"].includes(last?.belt?.state);
     const finish = h("button", { type: "button", class: "main finish", disabled: true, onclick: () => busy(finish, problem, async () => {
       if (moving()) await press("stop");
-      saveWalkDialog(route, "treadmill", { id: last.client_id, km: last.km, ms: last.seconds * 1000, trace: belt.trace }, r => { letGo(); saved(r); });
+      saveWalkDialog(route, "treadmill", { id: last.client_id, km: last.km, ms: last.seconds * 1000 }, r => { letGo(); saved(r); });
     }) }, "Finish");
     const startBelt = h("button", { type: "button", class: "main", onclick: () => confirmDialog("Start the belt?",
       "Put on the safety key and stand beside the belt, not on it. The treadmill counts down and then starts slowly.", "Start belt", () => press("start")) }, "Start belt");
@@ -1075,7 +1042,7 @@ async function routeScreen(current, id) {
       unsupported: "LoopBand doesn't understand this treadmill. Set the speed yourself instead.",
     };
     const byHand = h("button", { type: "button", class: "quiet", onclick: () => {
-      const instead = async () => { const { km, seconds } = last ?? { km: 0, seconds: 0 }, { trace } = belt; stop(); live.set(id, { ...live.start(), km, ms: seconds * 1000, trace }); walking(); };
+      const instead = async () => { const { km, seconds } = last ?? { km: 0, seconds: 0 }; stop(); live.set(id, { ...live.start(), km, ms: seconds * 1000 }); walking(); };
       busy(byHand, null, instead);
     } }, "Set the speed myself instead");
 
@@ -1085,7 +1052,6 @@ async function routeScreen(current, id) {
     function read() {
       if (!current() || !action.contains(finish) || belt?.route !== id) return;
       last = { ...belt.treadmill.reading(), client_id: belt.id };
-      past.note(belt.trace, last.seconds, last.km);
       keepBelt();
       distance.textContent = fmt(last.km, 2);
       time.textContent = clock(Math.floor(last.seconds));
@@ -1107,12 +1073,11 @@ async function routeScreen(current, id) {
       choose.hidden = !["choose", "unsupported"].includes(last.status);
       finish.disabled = last.km < 0.01;
       show(Math.min(route.total_km, route.at_km + last.km * (conditions?.factor ?? 1)));
-      haunt(last.seconds, last.km);
       tellOthers();
     }
     const box = h("section", { class: "live", "aria-label": "Walk in progress" },
-      h("div", { class: "figures" }, h("p", { class: "big num" }, distance, h("small", {}, " km")), time, gapLine), paceBox, h("div", { class: "go" }, choose, startBelt, stopBelt, finish), moreButton(),
-      h("div", { class: "notes" }, state, problem, h("div", { class: "options" }, byHand, ghostSwitch, discard)));
+      h("div", { class: "figures" }, h("p", { class: "big num" }, distance, h("small", {}, " km")), time), paceBox, h("div", { class: "go" }, choose, startBelt, stopBelt, finish), moreButton(),
+      h("div", { class: "notes" }, state, problem, h("div", { class: "options" }, byHand, discard)));
     action.replaceChildren(box);
     startBelt.hidden = stopBelt.hidden = paceBox.hidden = true;
     distance.textContent = fmt(0, 2);
@@ -1141,12 +1106,10 @@ async function routeScreen(current, id) {
       box.classList.toggle("moving", Boolean(w.since));
       pause.textContent = w.since ? "Pause" : "Continue";
       show(Math.min(route.total_km, route.at_km + n.km * (conditions?.factor ?? 1)));
-      haunt(n.ms / 1000, n.km);
-      if (past.note(w.trace ??= [], n.ms / 1000, n.km)) live.set(id, w);
       if (w.since) tellOthers();
     }
     const box = h("section", { class: "live", "aria-label": "Walk in progress" },
-      h("div", { class: "figures" }, h("p", { class: "big num" }, distance, h("small", {}, " km")), time, gapLine),
+      h("div", { class: "figures" }, h("p", { class: "big num" }, distance, h("small", {}, " km")), time),
       h("div", { class: "pace" },
         h("div", { class: "speed" },
           h("button", { type: "button", "aria-label": "Slower", onclick: () => faster(-0.1) }, "−"), speed,
@@ -1157,7 +1120,7 @@ async function routeScreen(current, id) {
           update({ running: false });
           saveWalkDialog(route, "live", w, r => { live.clear(id); saved(r); });
         } }, "Finish")), moreButton(),
-      h("div", { class: "notes" }, h("p", { class: "soft state" }, "Keep this speed the same as your treadmill's."), h("div", { class: "options" }, ghostSwitch, h("button", { type: "button", class: "quiet danger", onclick: () =>
+      h("div", { class: "notes" }, h("p", { class: "soft state" }, "Keep this speed the same as your treadmill's."), h("div", { class: "options" }, h("button", { type: "button", class: "quiet danger", onclick: () =>
         confirmDialog("Discard this walk?", "The distance of this walk won't be saved.", "Discard walk", async () => { live.clear(id); idle(); }) }, "Discard"))));
     action.replaceChildren(box);
     draw();
