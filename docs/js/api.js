@@ -5,12 +5,14 @@ import { SUPABASE_KEY, SUPABASE_URL } from "./config.js";
 import * as geo from "./geo.js";
 import * as services from "./services.js";
 import { cut, review } from "./year.js";
+import { outfit } from "./wardrobe.js";
 import { advance, factor, headwind } from "./weather.js";
+import { countryAt, spread } from "./world.js";
 
 const db = globalThis.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const { STRETCH } = services;
 const RETRY = 30000;  // ms to wait after a lookup failed
-let me = null;        // {id, name, home}
+let me = null;        // {id, name, home, look}
 
 export class LoggedOut extends Error {}
 
@@ -34,7 +36,7 @@ const one = async (query, missing) => {
 
 const file = name => { let found; return () => found ??= fetch(new URL(`../data/${name}.json`, import.meta.url)).then(r => { if (!r.ok) throw 0; return r.json(); })
   .catch(() => { found = undefined; throw new Error("Can't reach LoopBand. Check your internet connection."); }); };
-const readyRoutes = file("ready_routes"), readyCards = file("ready_postcards");
+const readyRoutes = file("routes"), readyCards = file("postcards"), readyLine = key => file(`routes/${key}`)();
 
 const pad = n => String(n).padStart(2, "0");
 const dateOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -62,7 +64,9 @@ async function loadMe() {
   if (!session) return me = null;
   const [profile, home] = await Promise.all([ask(db.from("profiles").select("id, name").eq("id", session.user.id).maybeSingle()), ask(db.rpc("my_home"))]);
   me = profile && { ...profile, email: session.user.email, home };
-  if (me) addLandmarks();
+  if (!me) return me;
+  addLandmarks();
+  me.look = outfit(await recall([LOOK]).then(() => known.get(LOOK)).catch(() => null));
   return me;
 }
 
@@ -114,6 +118,7 @@ export async function changePassword(password) {
 }
 
 export const home = () => me.home;
+export const look = () => me.look;
 export async function joinHome(code) { await ask(db.rpc("join_home", { home_code: code })); await loadMe(); }
 export async function leaveHome() { await ask(db.rpc("leave_home")); await loadMe(); }
 
@@ -141,6 +146,14 @@ export async function bringAlong(old) {
 export async function setGoal(km) {
   if (km !== null) number(km, "your goal in km", 1, 500);
   await ask(db.from("profiles").update({ goal_km: km }).eq("id", me.id));
+}
+
+/** What your walker wears. Kept with the lookups, so it is the same on all your devices. */
+const LOOK = "look";
+export async function wear(look) {
+  look = outfit(look);
+  await remember([[LOOK, look]]);
+  me.look = look;
 }
 
 // ---------- what was looked up before ----------
@@ -232,8 +245,7 @@ export async function listRoutes() {
   return rows.map(r => summary(r, ready));
 }
 
-export const listReady = async () => (await readyRoutes()).map(({ key, emoji, title, about, stops, points: line }) =>
-  ({ key, emoji, title, about, stops, total_km: line.at(-1)[2], shape: geo.shape(line) }));
+export const listReady = readyRoutes;
 
 export const findPlaces = query => services.findPlaces(text(query, "a place", 200));
 
@@ -243,8 +255,8 @@ export async function planRoute({ start: a, end: b }) {
 }
 
 export async function addReady(key) {
-  const r = (await readyRoutes()).find(q => q.key === key), first = r.stops[0][0];
-  return addRoute({ points: r.points, title: r.title, emoji: r.emoji, ready_key: key, start_name: first, end_name: r.stops.at(-1)[0] });
+  const [ready, line] = await Promise.all([readyRoutes(), readyLine(key)]), r = ready.find(q => q.key === key), first = r.stops[0][0];
+  return addRoute({ points: line, title: r.title, emoji: r.emoji, ready_key: key, start_name: first, end_name: r.stops.at(-1)[0] });
 }
 export async function addPlanned({ start: a, end: b, title, use_weather }) {
   const line = await services.walkingRoute(a, b);
@@ -354,21 +366,22 @@ async function history() {
     if (part.length < size) break;
   }
   const ready = await readyRoutes();
-  const walks = rows.map(({ route: r, ...w }) => ({ ...w, stops: stopsOf(r, ready), place: r.title || `${r.start_name} to ${r.end_name}`, line: w.route_id, route_id: r.deleted_at ? null : w.route_id,
+  const plans = new Map(ready.map(r => [r.key, r]));
+  const walks = rows.map(({ route: r, ...w }) => ({ ...w, stops: stopsOf(r, ready), ready_key: r.ready_key, kind: plans.get(r.ready_key)?.kind ?? null, countries: plans.get(r.ready_key)?.countries ?? null, spread: spread(plans.get(r.ready_key)?.countries, w.from_km, w.to_km), place: r.title || `${r.start_name} to ${r.end_name}`, line: w.route_id, route_id: r.deleted_at ? null : w.route_id,
     start_name: r.start_name, end_name: r.end_name, title: r.title, emoji: r.emoji, arrived: w.to_km >= r.total_km, route_total: r.total_km }));
   return { walks, cards: collected(walks) };
 }
 
-/** Postcards earned, oldest first. Each landmark counts once. Also writes new_cards into every walk. */
+/** Postcards earned, oldest first. Each landmark counts once. Also writes card_titles into every walk. */
 export function collected(walks) {
   const got = new Map();
   for (const w of walks) {
-    w.new_cards = 0;
+    w.card_titles = [];
     for (const [name, at, title] of w.stops) {
       const reached = (w.from_km < at && at <= w.to_km + 1e-6) || (at === 0 && w.from_km === 0);
       if (title && reached && !got.has(title)) {
-        got.set(title, { article: title, name, at: w.at, place: w.place });
-        w.new_cards += 1;
+        got.set(title, { article: title, name, at: w.at, place: w.place, country: countryAt(w.countries, at) });
+        w.card_titles.push(title);
       }
     }
   }
@@ -387,13 +400,15 @@ export async function saveWalk(id, { client_id, km, minutes, source }) {
     const [before, wins] = await Promise.all([history(), won()]);
     const saved = await ask(db.rpc("save_walk", { route: id, walk: { client_id, at: localTime(), source, belt_km: km, minutes, from_km: route.at_km, to_km: to, headwind: wind, weather } }));
     if (saved.moved) continue;  // another device saved a walk just now
-    if (saved.again) return { walk: saved.walk, arrived: saved.walk.to_km >= route.total_km, earned: [], postcards: [], races: [] };
+    if (saved.again) return { walk: saved.walk, arrived: saved.walk.to_km >= route.total_km, earned: [], items: [], postcards: [], races: [] };
     // The walk is safe now. What it earned is a nicety, so don't fail on that.
-    const result = { walk: saved.walk, arrived: saved.walk.to_km >= route.total_km, earned: [], postcards: [], races: [] };
+    const result = { walk: saved.walk, arrived: saved.walk.to_km >= route.total_km, earned: [], items: [], postcards: [], races: [] };
     try {
-      const [after, now] = await Promise.all([history(), won()]), had = new Set(replay(before.walks, wins).filter(a => a.earned_at).map(a => a.key)), cards = new Set(before.cards.map(c => c.article));
+      const [after, now] = await Promise.all([history(), won()]), old = replay(before.walks, wins), latest = replay(after.walks, now), cards = new Set(before.cards.map(c => c.article));
       result.races = now.list.filter(r => !wins.list.some(q => q.id === r.id));
-      result.earned = replay(after.walks, now).filter(a => a.earned_at && !had.has(a.key));
+      const fresh = what => latest[what].filter((a, i) => a.earned_at && !old[what][i].earned_at);
+      result.earned = fresh("achievements");
+      result.items = fresh("items");
       result.postcards = await withTexts(after.cards.filter(c => !cards.has(c.article)));
     } catch (e) { console.warn(e); }
     return result;
@@ -408,9 +423,17 @@ export async function getLog() {
   return { walks: walks.reverse(), total_km: sum(w => w.belt_km), total_minutes: sum(w => w.minutes ?? 0), completed: sum(w => w.arrived ? 1 : 0) };
 }
 
+/** {article: country} for the postcards of all ready-made routes. */
+async function cardCountries() {
+  const all = new Map();
+  for (const r of await readyRoutes()) for (const [, at, article] of r.stops) if (!all.has(article)) all.set(article, countryAt(r.countries, at));
+  return all;
+}
+
 export async function collection() {
-  const [{ walks, cards }, wins] = await Promise.all([history(), won()]);
-  return { achievements: replay(walks, wins), postcards: (await withTexts(cards)).reverse() };
+  const [{ walks, cards }, wins, all, ready] = await Promise.all([history(), won(), cardCountries(), readyRoutes()]), perCountry = new Map();
+  for (const code of all.values()) perCountry.set(code, (perCountry.get(code) ?? 0) + 1);
+  return { ...replay(walks, wins), postcards: (await withTexts(cards)).reverse(), perCountry, card_count: all.size, titles: new Map(ready.map(r => [r.key, r.title])), look: me.look };
 }
 
 export async function dashboard() {
@@ -420,7 +443,7 @@ export async function dashboard() {
   const byDay = new Map();
   for (const w of walks) byDay.set(w.at.slice(0, 10), (byDay.get(w.at.slice(0, 10)) ?? 0) + w.belt_km);
   const since = (start, end) => [...byDay].reduce((sum, [d, km]) => d >= dateOf(start) && (!end || d < dateOf(end)) ? sum + km : sum, 0);
-  const [streak, best] = streaks([...byDay.keys()], today), earned = replay(walks, wonBy(challenges)).filter(a => a.earned_at);
+  const [streak, best] = streaks([...byDay.keys()], today), earned = replay(walks, wonBy(challenges)).achievements.filter(a => a.earned_at);
   const recent = now.getMonth() === 11 ? now.getFullYear() : now.getMonth() === 0 ? now.getFullYear() - 1 : null;  // around New Year
   const span = n => Array.from({ length: n }, (_, i) => n - 1 - i);
   return {
@@ -506,8 +529,8 @@ export const shareWalk = (walk, from, to, note, cards) => ask(db.rpc("share_walk
 
 /** Posts, newest first. Without before you get the newest ones. */
 export async function feed(before = null) {
-  const posts = await ask(db.rpc("feed", { before })), card = await cardsFor(posts.flatMap(p => p.cards.map(c => c.article))).catch(() => () => null);
-  return posts.map(p => ({ ...p, cards: p.cards.map(c => ({ ...card(c.article), ...c })) }));
+  const posts = await ask(db.rpc("feed", { before })), lands = await cardCountries().catch(() => new Map()), card = await cardsFor(posts.flatMap(p => p.cards.map(c => c.article))).catch(() => () => null);
+  return posts.map(p => ({ ...p, cards: p.cards.map(c => ({ ...card(c.article), ...c, country: lands.get(c.article) ?? null })) }));
 }
 export const deletePost = post => ask(db.rpc("delete_post", { post }));
 export const cheer = (post, yes) => ask(db.rpc("cheer", { post, yes }));

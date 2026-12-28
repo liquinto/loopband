@@ -162,7 +162,7 @@ export function tidy(text) {
 const plain = markup => (new DOMParser().parseFromString(markup ?? "", "text/html").body.textContent ?? "").replace(/\s+/g, " ").trim();
 
 /** Maps, flags and coats of arms make poor postcards. */
-const isPhoto = file => /\.(jpe?g|png)$/i.test(file ?? "") && !/map|location|flag|coat|wapen|logo|locator/i.test(file);
+const isPhoto = file => /\.(jpe?g|png)$/i.test(file ?? "") && !/map|location|flag(?!staff)|coat|wapen|logo|locator/i.test(file);
 const secure = (url, host) => { try { const u = new URL(url); return u.protocol === "https:" && (u.hostname === host || u.hostname.endsWith(`.${host}`)) ? u.href : null; } catch { return null; } };
 
 /** {title: card} for Wikipedia articles. Articles that don't exist are left out. */

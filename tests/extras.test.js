@@ -6,7 +6,7 @@ import { cut, frame, review } from "../docs/js/year.js";
 const walk = (at, belt_km, more = {}) => ({ at: `${at}T12:00:00+01:00`, belt_km, minutes: 60, from_km: 0, to_km: belt_km, line: 1, place: "A to B", weather: null, headwind: null, ...more });
 
 test("winning earns medals", () => {
-  const earned = replay([], { weeks: ["2026-12-14T00:00:00+01:00", "2026-12-07T00:00:00+01:00"], races: [] }).filter(a => a.earned_at);
+  const earned = replay([], { weeks: ["2026-12-14T00:00:00+01:00", "2026-12-07T00:00:00+01:00"], races: [] }).achievements.filter(a => a.earned_at);
   assert.deepEqual(earned.map(a => [a.key, a.earned_at.slice(0, 10)]), [["week", "2026-12-07"]]);
 });
 

@@ -29,6 +29,9 @@ Accounts and walks are kept in [Supabase](https://supabase.com). There is no bui
   you walk together.
 - **Your year in a picture**, under Log, has your kilometres, favourite places and a map of
   everywhere you walked, to share or save.
+- **Ready-made routes** on six continents, from city walks past the sights to Alaska to Chile.
+- **Collection**: postcards of the landmarks you reach, achievements, and clothes and companions
+  for your walker, earned by walking on certain routes and in certain countries.
 - **Social**: share a walk or a part of it, with its map and postcards. The people in your
   home and the friends you added with a friend code can see it, cheer and comment.
 - **Recovery code**: you get one when you make an account, and can make a new one under
@@ -49,8 +52,10 @@ Weather: a 20 km/h headwind costs 12% progress, a 20 km/h tailwind gives 6%, rai
 | `docs/js/maps.js`, `sky.js` | The flat and 3D maps, daylight, seasons and weather |
 | `docs/js/year.js` | The year in a picture |
 | `docs/js/weather.js`, `achievements.js`, `geo.js` | Game rules and geometry |
+| `docs/js/wardrobe.js`, `world.js` | What your walker can wear; countries and their colours |
 | `docs/data/` | The ready-made routes and their postcards |
 | `supabase/` | The database with its access rules, and the functions for signing up and for a new password |
+| `tools/make_ready_routes.mjs` | Plans the routes in `ready_routes.txt` and saves them in `docs/data/` |
 | `tools/bring_along.py` | Exports walks from the older LoopBand that ran on a computer |
 
 A new outside address also has to be added to the Content-Security-Policy in

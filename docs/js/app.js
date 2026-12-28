@@ -1,7 +1,10 @@
+import { SETS } from "./achievements.js";
 import * as api from "./api.js";
 import { can3d, drawRoute, flatView, heading, icon, makeMap, offset, pointAt, walkView } from "./maps.js";
 import { clockText, scene } from "./sky.js";
 import { hasBluetooth, Treadmill } from "./treadmill.js";
+import { SLOTS, drawWalker } from "./wardrobe.js";
+import { colours, continentOf, continents, countryName, flag } from "./world.js";
 import { drawMap, picture } from "./year.js";
 
 const main = document.querySelector("#main");
@@ -58,6 +61,24 @@ function signedOut() {
   belt = null;
   user = null;
   go();
+}
+
+/** A row of choices, of which one is on. options: [[value, text], …]. */
+function choices(options, chosen, pick) {
+  const row = h("div", { class: "choices" }, options.map(([value, text]) => h("button", { type: "button", class: "small", "aria-pressed": String(value === chosen), onclick: e => {
+    for (const b of row.children) b.setAttribute("aria-pressed", String(b === e.currentTarget));
+    row.scrollTo({ left: e.currentTarget.offsetLeft - row.offsetLeft - 60, behavior: "smooth" });  // a phone may show only a few
+    pick(value);
+  } }, text)));
+  return row;
+}
+
+/** The walker in someone's clothes. drawWalker gives only our own drawings, never text from elsewhere. */
+function walkerPicture(look, label = null) {
+  const el = h("div", { class: "figure" });
+  el.innerHTML = drawWalker(look, true);
+  if (label) { el.setAttribute("role", "img"); el.setAttribute("aria-label", label); }
+  return el;
 }
 
 const errorLine = () => h("p", { class: "error", role: "alert" });
@@ -379,7 +400,7 @@ async function dashboardScreen(current) {
     iphoneTip(),
     d.safe ? null : h("section", { class: "card row spread" }, h("div", {}, h("h2", {}, "Get a recovery code"), h("p", {}, "With this code you can choose a new password if you ever forget yours.")), safe),
     h("section", { class: "card hero" },
-      h("div", {}, h("p", {}, `${user.name}, this week you walked`), h("p", { class: "big num" }, fmt(d.week_km, d.week_km < 100 ? 1 : 0), h("small", {}, " km")), compare && !d.goal_km ? h("p", { class: "soft" }, compare) : null, goal(d)),
+      h("div", { class: "me-now" }, h("a", { href: "#/collection/outfits", "aria-label": "Change your outfit" }, walkerPicture(api.look())), h("div", {}, h("p", {}, `${user.name}, this week you walked`), h("p", { class: "big num" }, fmt(d.week_km, d.week_km < 100 ? 1 : 0), h("small", {}, " km")), compare && !d.goal_km ? h("p", { class: "soft" }, compare) : null), h("div", { class: "full" }, goal(d))),
       h("dl", { class: "totals" }, stat("This month", km(d.month_km)), stat("In total", km(d.total_km)),
         stat("Time walked", duration(d.minutes)), stat("Streak", `${d.streak} ${d.streak === 1 ? "day" : "days"}`, d.best_streak > d.streak ? `best ${d.best_streak}` : null))),
     d.route ? h("section", { class: "stack tight" }, h("h2", {}, "Keep walking"), h("ul", {}, routeSign(d.route)))
@@ -387,7 +408,7 @@ async function dashboardScreen(current) {
     d.review ? h("section", { class: "card row spread" }, h("div", {}, h("h2", {}, `Your ${d.review} in a picture`), h("p", {}, "Your kilometres, your favourite places and a map of everywhere you walked.")), h("a", { class: "button", href: `#/year/${d.review}` }, "See your year")) : null,
     challenges(d),
     h("div", { class: "side" }, walkChart(d),
-      h("section", { class: "card stack" }, h("div", { class: "row spread" }, h("h2", {}, "Achievements"), h("a", { href: "#/collection" }, `${d.earned_count} of ${d.achievement_count}`)),
+      h("section", { class: "card stack" }, h("div", { class: "row spread" }, h("h2", {}, "Achievements"), h("a", { href: "#/collection/achievements" }, `${d.earned_count} of ${d.achievement_count}`)),
         d.earned.length ? h("ul", { class: "recent" }, d.earned.map(a => h("li", {}, h("span", { class: "medal", "aria-hidden": "true" }, a.icon), h("div", {}, h("b", {}, a.title), h("p", { class: "soft" }, a.how)))))
           : h("p", { class: "soft" }, "Your first walk earns the first one.")))));
 }
@@ -421,9 +442,10 @@ async function routesScreen(current) {
       const id = await api.addReady(r.key);
       location.hash = `#/route/${id}`;
     }) }, finished ? "Walk it again" : "Walk this route");
-    const stops = r.stops.slice(1, -1).map(s => s[0]);
+    const stops = r.stops.slice(1, -1).map(s => s[0]), lands = [...new Set(r.countries.map(c => c[0]))];
     return h("li", { class: "ready" }, outline(r.shape),
       h("div", { class: "stack tight" }, h("h3", {}, `${r.emoji} ${r.title}`), h("p", {}, r.about),
+        h("p", { class: "flags", role: "img", "aria-label": lands.map(c => countryName(c, true)).join(", ") }, lands.map(flag).join(" ")),
         h("p", { class: "soft" }, h("b", { class: "num" }, km(r.total_km)), stops.length ? ` past ${stops.slice(0, 3).join(", ")}${stops.length > 3 ? ` and ${stops.length - 3} more` : ""}` : ` from ${r.stops[0][0]}`),
         h("div", {}, mine ? h("a", { class: "button", href: `#/route/${mine.id}` }, "Continue") : add)));
   };
@@ -437,13 +459,19 @@ async function routesScreen(current) {
       h("p", {}, `${g.walkers.map(w => `${w.name} is at ${km(w.at_km)}`).join(", ")} of ${km(g.total_km)}. You start at the beginning and walk at your own pace.`),
       h("div", {}, join)));
   };
+  const list = h("ul", { class: "stack" }), sorted = [...ready].sort((a, b) => a.total_km - b.total_km);
+  const filter = which => {
+    list.replaceChildren(...sorted.filter(r => which === "all" || r.kind === which || r.countries.some(([c]) => continentOf(c) === which)).map(card));
+  };
+  filter("all");
   main.replaceChildren(h("div", { class: "page stack" },
     h("div", { class: "row spread" }, h("h1", {}, "Your routes"), h("a", { class: "button main", href: "#/new" }, "Plan your own")),
     active.length ? h("ul", { class: "stack" }, active.map(routeSign))
       : h("p", { class: "empty" }, "No route yet. Plan your own, or pick one below. Every kilometre on the treadmill moves you along it, and your place is saved."),
     groups.length ? h("h2", { class: "gap" }, "Walk along with someone") : null,
     groups.length ? h("ul", { class: "stack" }, groups.map(groupCard)) : null,
-    h("h2", { class: "gap" }, "Ready-made routes"), h("ul", { class: "stack" }, ready.map(card)),
+    h("h2", { class: "gap" }, `${ready.length} ready-made routes`),
+    choices([["all", "All"], ["sights", "Past the sights"], ["journey", "Long journeys"], ...continents.map(c => [c, c])], "all", filter), list,
     done.length ? h("h2", { class: "gap" }, "Completed") : null,
     done.length ? h("ul", { class: "stack" }, done.map(routeSign)) : null));
 }
@@ -580,15 +608,35 @@ function saveWalkDialog(route, source, start, done) {
     error, h("div", { class: "row" }, save, h("button", { type: "button", class: "quiet", onclick: () => d.close() }, "Cancel"))));
 }
 
-/** A photo and story of a landmark, with its makers named as their licences ask. */
-function postcard(c) {
-  const link = (url, text) => h("a", { href: url, target: "_blank", rel: "noopener" }, text);
-  const photo = c.photo ? h("img", { src: c.photo, alt: `Photo of ${c.name}`, loading: "lazy", onerror: () => photo.replaceWith(h("div", { class: "nophoto" }, "The photo can't be loaded now.")) })
-    : h("div", { class: "nophoto" }, "📮");
-  return h("article", { class: "postcard" }, h("div", { class: "picture" }, photo,
-      h("span", { class: "postmark" }, new Date(c.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }))),
-    h("div", { class: "stack tight" }, h("h3", {}, c.name), h("p", {}, c.story),
-      h("p", { class: "credit" }, c.photo ? ["Photo: ", link(c.photo_page, `${c.maker}, ${c.licence}`), ". "] : null, "Text: ", link(c.link, "Wikipedia, CC BY-SA 4.0"))));
+const GOLD = new Set(SETS.wonders);
+/** Wikipedia keeps its photos in a few sizes. */
+const smaller = url => url?.replace("/960px-", "/500px-");
+
+/** The picture side of a postcard, in the colours of its country. */
+function cardFront(c, large = false) {
+  const [one, two] = colours(c.country), land = c.country ? countryName(c.country, true) : "LoopBand", gold = GOLD.has(c.article);
+  const photo = c.photo ? h("img", { src: large ? c.photo : smaller(c.photo), alt: "", loading: "lazy", onerror: () => { photo.src !== c.photo ? photo.src = c.photo : photo.remove(); } }) : null;  // not every photo has every size
+  const card = h("div", { class: `front${gold ? " gold" : ""}` }, photo,
+    h("span", { class: "stamp", "aria-hidden": "true" }, h("i", {}, c.country ? flag(c.country) : "🥾"), h("small", {}, land)),
+    gold ? h("span", { class: "wonder" }, "✨ World wonder") : null,
+    h("span", { class: "greeting" }, h("small", {}, "Greetings from"), h("b", { class: c.name.length > 22 ? "long" : c.name.length > 13 ? "middle" : "" }, c.name)));
+  card.style.setProperty("--one", one);
+  card.style.setProperty("--two", two);
+  return card;
+}
+
+const postcard = c => h("button", { type: "button", class: "postcard", "aria-label": `Postcard from ${c.name}`, onclick: () => cardDialog(c) }, cardFront(c));
+
+/** Both sides of a postcard. The makers of the photo and the text are named, as their licences ask. */
+function cardDialog(c) {
+  const [one, two] = colours(c.country), when = new Date(c.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const back = h("div", { class: "back" }, h("div", { class: "stack tight" }, h("h2", {}, c.name), h("p", {}, c.story)),
+    h("div", { class: "address" }, h("span", { class: "postmark" }, when), h("p", {}, user.name), h("p", {}, c.place ?? "LoopBand"), h("p", {}, c.country ? countryName(c.country, true) : "On the road")));
+  back.style.setProperty("--one", one);
+  back.style.setProperty("--two", two);
+  const d = openDialog(cardFront(c, true), back, c.photo ? creditLine(c) : h("p", { class: "credit" }, "Text: ", h("a", { href: c.link, target: "_blank", rel: "noopener" }, "Wikipedia, CC BY-SA 4.0")),
+    h("button", { type: "button", class: "main", onclick: () => d.close() }, "Close"));
+  d.classList.add("mail");
 }
 
 const creditLine = c => h("p", { class: "credit" }, "Photo: ", h("a", { href: c.photo_page, target: "_blank", rel: "noopener" }, `${c.maker}, ${c.licence}`),
@@ -626,11 +674,13 @@ function resultDialog(route, r) {
     h("h2", {}, r.arrived ? `You've arrived in ${route.end_name}!` : `${km(gain)} closer to ${route.end_name}`),
     h("p", {}, r.arrived ? `You walked the whole ${km(route.total_km)} from ${route.start_name}.`
       : `You walked ${km(r.walk.belt_km)} on the treadmill. ${km(route.total_km - r.walk.to_km)} to go.`),
-    r.postcards.length ? h("div", { class: "stack" }, h("h3", {}, r.postcards.length === 1 ? "You got a postcard" : `You got ${r.postcards.length} postcards`), r.postcards.map(postcard)) : null,
+    r.postcards.length ? h("div", { class: "stack" }, h("h3", {}, r.postcards.length === 1 ? "You got a postcard" : `You got ${r.postcards.length} postcards`), h("div", { class: "album arriving" }, r.postcards.map(postcard))) : null,
     passed.length > r.postcards.length ? h("p", {}, `On the way you passed ${passed.join(", ")}.`) : null,
     seen,
     r.races.map(q => h("p", {}, h("b", {}, `🥇 You won the race${q.place ? ` to ${q.place}` : ` over ${km(q.target_km)}`}!`))),
     r.earned.length ? h("ul", { class: "badges" }, r.earned.map(a => h("li", {}, h("span", { class: "medal", "aria-hidden": "true" }, a.icon), h("div", {}, h("h3", {}, a.title), h("p", {}, a.how))))) : null,
+    r.items.length ? h("div", { class: "stack" }, h("h3", {}, r.items.length === 1 ? "Something new to wear" : `${r.items.length} new things to wear`),
+      h("ul", { class: "closet" }, r.items.map(i => h("li", {}, wearButton(i, () => d.querySelectorAll(".closet button").forEach(b => b.setAttribute("aria-pressed", String(api.look()[b.dataset.slot] === b.dataset.id)))))))) : null,
     h("div", { class: "row" }, h("button", { type: "button", class: "main", onclick: () => d.close() }, "Close"),
       gain >= 0.005 ? h("button", { type: "button", onclick: e => busy(e.currentTarget, null, async () => { await shareDialog(r.walk.id); d.close(); }) }, "Share this walk") : null));
 }
@@ -748,7 +798,7 @@ async function routeScreen(current, id) {
   };
   const here = () => pointAt(route.points, myKm)[0];
   const setLook = () => map?.look(scene(weather, here()));
-  const on = { dragged: () => { following = false; label(); }, open: p => placeDialog(p, whereIs(p)), failed: () => fallBack("The 3D map stopped, so this is the flat map."),
+  const on = { dragged: () => { following = false; label(); }, open: p => placeDialog(p, whereIs(p)), person: drawWalker(api.look()), failed: () => fallBack("The 3D map stopped, so this is the flat map."),
     slow: () => { if (localStorage.getItem("map") !== "3d") fallBack("The 3D map is slow on this device, so this is the flat map. You can switch back."); } };
   const fallBack = message => { if (current() && map?.kind === "3d") { toast(message); useMap("flat"); } };
 
@@ -1222,19 +1272,70 @@ async function yearScreen(current, year) {
     h("p", { class: "soft" }, `Your longest walk was on ${day(r.longest.at)}: ${r.longest.place}. All your walks this year took ${duration(r.minutes)}.`));
 }
 
-async function collectionScreen(current) {
-  const { achievements, postcards } = await api.collection();
+/** What to do for something to wear. titles: {key: title} of the ready-made routes. */
+function howToGet({ measure, target }, titles) {
+  if (!measure) return "Yours from the start";
+  const [kind, what] = measure.split(":"), much = `${target.toLocaleString("en-GB")} km`;
+  return kind === "in" ? `Walk ${much} in ${countryName(what)}` : kind === "on" ? `Walk ${much} of ${titles.get(what)}` : kind === "done" ? `Complete ${titles.get(what)}` : `Walk ${much} in total`;
+}
+
+/** A thing to wear. Press it to put it on. */
+function wearButton(item, changed, note = null) {
+  const shown = { ...item.slot === "top" ? { pack: "none" } : {}, [item.slot]: item.id }, on = api.look()[item.slot] === item.id;
+  const button = h("button", { type: "button", class: item.unlocked ? "" : "locked", disabled: !item.unlocked, "aria-pressed": String(on), "data-slot": item.slot, "data-id": item.id, onclick: () => busy(button, null, async () => {
+    await api.wear({ ...api.look(), [item.slot]: item.id });
+    changed();
+  }) }, walkerPicture(shown), h("b", {}, item.name), note && h("span", { class: "soft" }, note),
+    !item.unlocked && item.target > 1 && item.value > 0 ? h("div", { class: "full" }, track(item.value / item.target)) : null);
+  return button;
+}
+
+async function collectionScreen(current, part = "postcards") {
+  const c = await api.collection();
   if (!current()) return;
-  const earned = achievements.filter(a => a.earned_at).sort((a, b) => b.earned_at.localeCompare(a.earned_at));
-  const locked = achievements.filter(a => !a.earned_at);
-  main.replaceChildren(h("div", { class: "page stack" },
-    h("h1", {}, "Your collection"),
-    h("h2", {}, postcards.length ? `Postcards: ${postcards.length}` : "Postcards"),
-    postcards.length ? h("div", { class: "album" }, postcards.map(postcard))
-      : h("p", { class: "empty" }, "Every landmark you reach sends you a postcard. Your first one comes with your next walk on a route that has landmarks."),
-    h("h2", { class: "gap" }, `Achievements: ${earned.length} of ${achievements.length}`),
-    earned.length ? h("ul", { class: "badges" }, earned.map(badge)) : h("p", {}, "Log your first walk to earn one."),
-    locked.length ? h("h2", { class: "gap" }, "Still to earn") : null, h("ul", { class: "badges" }, locked.map(badge))));
+  const earned = c.achievements.filter(a => a.earned_at).length, extra = c.items.filter(i => i.measure), won = extra.filter(i => i.unlocked).length;
+  const body = h("div", { class: "stack" });
+
+  function cards() {
+    if (!c.postcards.length) return [h("p", { class: "empty" }, "Every landmark you reach sends you a postcard. Your first one comes with your next walk on a route that has landmarks.")];
+    const groups = new Map();
+    for (const p of c.postcards) { const code = c.perCountry.has(p.country) ? p.country : null; groups.set(code, [...groups.get(code) ?? [], p]); }
+    const own = groups.get(null);
+    groups.delete(null);
+    const section = (title, count, list, bar) => h("section", { class: "stack" }, h("div", { class: "land" }, h("h2", {}, title), h("span", { class: "soft num" }, count), bar), h("div", { class: "album" }, list.map(postcard)));
+    const rest = [...c.perCountry].filter(([code]) => code && !groups.has(code)).sort((a, b) => b[1] - a[1]);
+    return [h("p", {}, h("b", { class: "num" }, `${c.postcards.length - (own?.length ?? 0)} of ${c.card_count}`), " postcards from the ready-made routes. Tap one to read the back."), ...[...groups].map(([code, list]) => section(`${flag(code)} ${countryName(code, true)}`, `${list.length} of ${c.perCountry.get(code)}`, list, track(list.length / c.perCountry.get(code)))),
+      own ? section("🧭 From your own routes", String(own.length), own, null) : null,
+      rest.length ? h("section", { class: "stack" }, h("h2", { class: "gap" }, "Still waiting for you"), h("p", {}, "Walk a ready-made route in these countries to get their postcards."),
+        h("ul", { class: "waiting" }, rest.map(([code, n]) => h("li", {}, h("span", { "aria-hidden": "true" }, flag(code)), ` ${countryName(code, true)} `, h("span", { class: "soft num" }, String(n)))))) : null].filter(Boolean);
+  }
+
+  function outfits() {
+    const mirror = h("div", { class: "mirror" }), list = h("ul", { class: "closet" });
+    let slot = SLOTS[0][0];
+    const draw = () => {
+      mirror.replaceChildren(walkerPicture(api.look(), "Your walker, seen from behind"));
+      list.replaceChildren(...c.items.filter(i => i.slot === slot).sort((a, b) => b.unlocked - a.unlocked).map(i => h("li", {}, wearButton(i, draw, i.unlocked ? null : howToGet(i, c.titles)))));
+    };
+    draw();
+    return [h("p", {}, "This is how you walk on the 3D map. Tap something to wear it. You earned ", h("b", { class: "num" }, `${won} of ${extra.length}`), " extras; the rest are waiting on the ready-made routes."), h("div", { class: "dressing" }, mirror,
+      h("div", { class: "stack" }, choices(SLOTS, slot, s => { slot = s; draw(); }), list))];
+  }
+
+  function medals() {
+    const close = c.achievements.filter(a => !a.earned_at && a.target > 1 && a.value > 0).sort((a, b) => b.value / b.target - a.value / a.target).slice(0, 3);
+    const groups = Map.groupBy ? Map.groupBy(c.achievements, a => a.group) : c.achievements.reduce((m, a) => m.set(a.group, [...m.get(a.group) ?? [], a]), new Map());
+    return [h("p", {}, "You earned ", h("b", { class: "num" }, `${earned} of ${c.achievements.length}`), "."), close.length ? h("h2", {}, "Almost there") : null, close.length ? h("ul", { class: "badges" }, close.map(badge)) : null,
+      ...[...groups].flatMap(([name, list]) => [h("div", { class: "row spread gap" }, h("h2", {}, name), h("span", { class: "soft num" }, `${list.filter(a => a.earned_at).length} of ${list.length}`)),
+        h("ul", { class: "badges" }, [...list].sort((a, b) => Boolean(b.earned_at) - Boolean(a.earned_at)).map(badge))])].filter(Boolean);
+  }
+
+  const parts = { postcards: cards, outfits, achievements: medals };
+  const show = name => { body.replaceChildren(...parts[name]()); history.replaceState(null, "", `#/collection/${name}`); };
+  if (!parts[part]) part = "postcards";
+  main.replaceChildren(h("div", { class: "page wide stack" }, h("h1", {}, "Your collection"),
+    choices([["postcards", "Postcards"], ["outfits", "Outfits"], ["achievements", "Achievements"]], part, show), body));
+  show(part);
 }
 
 // ---------- the social page ----------
@@ -1330,14 +1431,14 @@ function postCard(p) {
   const act = (title, text, action, work) => () => confirmDialog(title, text, action, async () => { await work(); await again(); });
   const comments = p.comments.map(c => h("li", {}, h("div", {}, h("p", {}, h("b", {}, c.name), " ", h("span", { class: "soft" }, ago(c.created_at))), h("p", {}, c.words)),
     c.removable ? h("button", { type: "button", class: "quiet small", "aria-label": `Delete the comment by ${c.name}`, onclick: act("Delete this comment?", "It disappears for everyone.", "Delete comment", () => api.deleteComment(c.id)) }, "Delete") : null));
-  const cards = p.cards.map(c => c.photo && c.story ? h("li", {}, h("button", { type: "button", onclick: () => storyDialog(c) }, h("img", { src: c.photo, alt: "", loading: "lazy" }), h("b", {}, c.name))) : h("li", { class: "plain" }, `📮 ${c.name}`));
+  const cards = p.cards.map(c => c.photo && c.story ? h("li", {}, postcard({ ...c, at: p.walk_at, place: p.place })) : h("li", { class: "plain" }, `📮 ${c.name}`));
   const what = p.whole ? `walked ${km(p.belt_km)}${p.minutes ? ` in ${duration(p.minutes)}` : ""}` : `shared ${km(p.belt_km)} of a walk`;
   const card = h("article", { class: "card stack post" },
     h("div", { class: "row spread byline" }, h("p", {}, h("b", {}, p.name), ` ${what}`, h("br"), h("span", { class: "soft" }, ago(p.created_at))),
       p.mine ? h("button", { type: "button", class: "quiet small danger", onclick: act("Delete this post?", "It disappears for everyone, with its comments. Your walk stays in your log.", "Delete post", () => api.deletePost(p.id)) }, "Delete") : null),
     p.note ? h("p", { class: "note" }, p.note) : null,
     h("div", {}, map.canvas, h("h2", { class: "post-place" }, `${p.emoji ? `${p.emoji} ` : ""}${p.place}`), h("p", { class: "soft num" }, `${day(p.walk_at)}, from ${km(p.from_km)} to ${km(p.to_km)} on the route`)),
-    cards.length ? h("ul", { class: "passed" }, cards) : null,
+    cards.length ? h("ul", { class: "album" }, cards) : null,
     h("div", { class: "row" }, cheer, who),
     comments.length ? h("ul", { class: "comments" }, comments) : null,
     h("form", { class: "find", onsubmit: e => { e.preventDefault(); busy(send, error, async () => { await api.addComment(p.id, words.value); await again(); }); } }, h("label", {}, "Comment", words), send), error);
@@ -1450,7 +1551,7 @@ async function go() {
     else if (page === "route") await routeScreen(current, Number(id));
     else if (page === "log") await logScreen(current);
     else if (page === "year") await yearScreen(current, Number(id) || new Date().getFullYear());
-    else if (page === "collection") await collectionScreen(current);
+    else if (page === "collection") await collectionScreen(current, id);
     else if (page === "social") await socialScreen(current);
     else if (page === "account") await accountScreen();
     else if (page === "routes") await routesScreen(current);

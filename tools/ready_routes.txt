@@ -1,0 +1,573 @@
+# The ready-made routes that tools/make_ready_routes.mjs plans.
+# A route is: = key | emoji | kind (sights or journey) | title | one line about it
+# followed by the places it passes: name | Wikipedia article | lat, lon (only where the article's own spot isn't the right one)
+# "+ lat, lon" is a spot to pass on the way to the next place; "~ lat, lon" goes there in a straight line.
+# Only "~" goes straight to the next place, where the map has no path.
+
+= london | 💂 | sights | London's greatest hits | Palaces, bridges and the Thames, from the Queen's old front door to the Tower.
+Buckingham Palace | Buckingham Palace
+Westminster Abbey | Westminster Abbey
+Big Ben | Big Ben
+London Eye | London Eye
+Trafalgar Square | Trafalgar Square
+Covent Garden | Covent Garden
+St Paul's Cathedral | St Paul's Cathedral
+Shakespeare's Globe | Shakespeare's Globe
+Tower Bridge | Tower Bridge
+Tower of London | Tower of London
+
+= barcelona | 🦎 | sights | Gaudí's Barcelona | Dragons, mosaics and a church that is still being built.
+Park Güell | Park Güell
+Sagrada Família | Sagrada Família
+Casa Milà | Casa Milà
+Casa Batlló | Casa Batlló
+Plaça de Catalunya | Plaça de Catalunya
+Barcelona Cathedral | Barcelona Cathedral
+La Boqueria | La Boqueria
+Columbus Monument | Columbus Monument, Barcelona
+
+= prague | 🏰 | sights | Fairytale Prague | A clock with walking apostles, an old bridge and the largest castle of all.
+Powder Tower | Powder Tower, Prague
+Old Town Hall clock | Prague astronomical clock
+Charles Bridge | Charles Bridge
+Lennon Wall | Lennon Wall
+Prague Castle | Prague Castle
+Petřín Tower | Petřín Lookout Tower
+Dancing House | Dancing House
+
+= istanbul | 🕌 | sights | Istanbul, two continents | Start among the domes and end in Asia.
+Blue Mosque | Blue Mosque, Istanbul
+Hagia Sophia | Hagia Sophia
+Topkapı Palace | Topkapı Palace
+Grand Bazaar | Grand Bazaar, Istanbul
+Süleymaniye Mosque | Süleymaniye Mosque
+Galata Bridge | Galata Bridge
+Galata Tower | Galata Tower | 41.0256, 28.9741
+Taksim Square | Taksim Square
+Dolmabahçe Palace | Dolmabahçe Palace
+Maiden's Tower | Maiden's Tower | 41.0212, 29.0065
+
+= berlin | 🐻 | sights | Berlin and the Wall | From the Reichstag to the longest piece of the Wall still standing.
+Reichstag | Reichstag building
+Brandenburg Gate | Brandenburg Gate
+Holocaust memorial | Memorial to the Murdered Jews of Europe
+Checkpoint Charlie | Checkpoint Charlie
+Gendarmenmarkt | Gendarmenmarkt
+Museum Island | Museum Island
+TV Tower | Fernsehturm Berlin
+East Side Gallery | East Side Gallery | 52.5050, 13.4397
+
+= venice | 🎭 | sights | Lost in Venice | Alleys, bridges and no cars at all.
+Rialto Bridge | Rialto Bridge
+Ca' d'Oro | Ca' d'Oro
+Santi Giovanni e Paolo | Santi Giovanni e Paolo, Venice
+Venetian Arsenal | Venetian Arsenal
+Bridge of Sighs | Bridge of Sighs | 45.4341, 12.3409
+St Mark's Square | Piazza San Marco
+La Fenice | La Fenice
+Ponte dell'Accademia | Ponte dell'Accademia
+Santa Maria della Salute | Santa Maria della Salute
+
+= lisbon | 🚋 | sights | Lisbon by the river | From the castle hill to the tower where explorers set sail.
+Castelo de S. Jorge | São Jorge Castle
+Lisbon Cathedral | Lisbon Cathedral
+Praça do Comércio | Praça do Comércio | 38.7076, -9.1365
+Santa Justa Lift | Santa Justa Lift
+Estrela Basilica | Estrela Basilica
+Jerónimos Monastery | Jerónimos Monastery
+Monument to the Discoveries | Monument of the Discoveries
+Belém Tower | Belém Tower
+
+= tokyo | 🗼 | sights | Tokyo from temple to crossing | Lanterns, a palace moat and the busiest crossing in the world.
+Tokyo Skytree | Tokyo Skytree
+Sensō-ji | Sensō-ji
+Ueno Park | Ueno Park
+Akihabara | Akihabara
+Imperial Palace | Tokyo Imperial Palace | 35.6812, 139.7576
+Ginza | Ginza
+Tokyo Tower | Tokyo Tower
+Roppongi Hills | Roppongi Hills
+Shibuya Crossing | Shibuya Crossing | 35.6595, 139.7005
+Meiji Shrine | Meiji Shrine
+Shinjuku Gyo-en | Shinjuku Gyo-en | 35.6880, 139.7100
+
+= kyoto | ⛩️ | sights | A thousand gates in Kyoto | Red gates, tea houses and a golden pavilion.
+Fushimi Inari | Fushimi Inari-taisha
+Tōfuku-ji | Tōfuku-ji
+Kiyomizu-dera | Kiyomizu-dera
+Gion | Gion
+Nanzen-ji | Nanzen-ji
+Philosopher's Path | Philosopher's Walk
+Silver Pavilion | Ginkaku-ji
+Imperial Palace | Kyoto Imperial Palace
+Nijō Castle | Nijō Castle
+Golden Pavilion | Kinkaku-ji
+
+= beijing | 🐉 | sights | Emperors of Beijing | Straight through the Forbidden City to the lakes.
+Temple of Heaven | Temple of Heaven
+Zhengyangmen | Zhengyangmen
+Tiananmen Square | Tiananmen Square
+Forbidden City | Forbidden City | 39.9139, 116.3907
+Jingshan Park | Jingshan Park
+Beihai Park | Beihai Park
+Drum Tower | Gulou and Zhonglou (Beijing)
+Lama Temple | Yonghe Temple
+
+= hong-kong | 🏙️ | sights | Hong Kong under the neon | Markets, the harbour and a very steep hill.
+Wong Tai Sin Temple | Wong Tai Sin Temple (Hong Kong)
+Kowloon Walled City Park | Kowloon Walled City Park
+Ladies' Market | Ladies' Market
+Temple Street | Temple Street, Hong Kong
+Clock Tower | Clock Tower, Hong Kong
+Man Mo Temple | Man Mo Temple (Hong Kong)
+Victoria Peak | Victoria Peak
+
+= bangkok | 🛕 | sights | Golden Bangkok | Temples with giants at the door, and a very large lying Buddha.
+Golden Mount | Wat Saket
+Giant Swing | Giant Swing
+Khaosan Road | Khaosan Road
+Wat Phra Kaew | Wat Phra Kaew
+Wat Pho | Wat Pho
+Wat Arun | Wat Arun
+Chinatown | Yaowarat Road
+Wat Traimit | Wat Traimit
+
+= singapore | 🌳 | sights | Singapore garden city | Supertrees, a lion that spits water and a lot of green.
+Botanic Gardens | Singapore Botanic Gardens
+Orchard Road | Orchard Road
+Fort Canning | Fort Canning
+Chinatown | Chinatown, Singapore
+Merlion | Merlion
+Marina Bay Sands | Marina Bay Sands
+Gardens by the Bay | Gardens by the Bay
+
+= seoul | 🏯 | sights | Seoul, old and new | Five palaces' worth of roofs, then up to the tower.
+Gyeongbokgung | Gyeongbokgung
+Bukchon Hanok Village | Bukchon Hanok Village
+Changdeokgung | Changdeokgung
+Jongmyo | Jongmyo | 37.5710, 126.9942
+Cheonggyecheon | Cheonggyecheon | 37.5696, 126.9870
+Myeongdong Cathedral | Myeongdong Cathedral
+Namsan Tower | N Seoul Tower
+Namdaemun | Namdaemun
+
+= cairo | 🐫 | sights | Cairo to the pyramids | From the old bazaar over the Nile to the last ancient wonder.
+Khan el-Khalili | Khan el-Khalili
+Al-Azhar Mosque | Al-Azhar Mosque
+Cairo Citadel | Cairo Citadel
+Egyptian Museum | Egyptian Museum
+Cairo Tower | Cairo Tower
+Great Sphinx | Great Sphinx of Giza | 29.9760, 31.1395
+Great Pyramid | Great Pyramid of Giza
+
+= marrakech | 🧞 | sights | Marrakech medina | Snake charmers, hidden palaces and a blue garden.
+Koutoubia | Koutoubia Mosque
+Jemaa el-Fnaa | Jemaa el-Fnaa
+Saadian Tombs | Saadian Tombs
+El Badi Palace | El Badi Palace
+Bahia Palace | Bahia Palace
+Ben Youssef Madrasa | Ben Youssef Madrasa
+Majorelle Garden | Majorelle Garden
+
+= cape-town | 🐧 | sights | Cape Town to the penguins | Coloured houses, beaches and penguins at the end.
+V&A Waterfront | Victoria & Alfred Waterfront
+Bo-Kaap | Bo-Kaap
+Castle of Good Hope | Castle of Good Hope
+Groote Schuur | Groote Schuur
+Kirstenbosch | Kirstenbosch National Botanical Garden
+Muizenberg | Muizenberg
+Kalk Bay | Kalk Bay | -34.1285, 18.4490
+Boulders Beach | Boulders Beach
+
+= washington | 🦅 | sights | Washington monuments | The whole National Mall and what is around it.
+US Capitol | United States Capitol
+Library of Congress | Library of Congress
+Air and Space Museum | National Air and Space Museum
+Smithsonian Castle | Smithsonian Institution Building
+White House | White House
+Washington Monument | Washington Monument
+World War II Memorial | World War II Memorial
+Lincoln Memorial | Lincoln Memorial
+Martin Luther King memorial | Martin Luther King Jr. Memorial
+Jefferson Memorial | Jefferson Memorial
+
+= boston | 🫖 | sights | Boston's Freedom Trail | The red line past the start of a revolution.
+Boston Common | Boston Common
+Massachusetts State House | Massachusetts State House
+King's Chapel | King's Chapel
+Old South Meeting House | Old South Meeting House
+Old State House | Old State House (Boston)
+Faneuil Hall | Faneuil Hall
+Paul Revere House | Paul Revere House
+Old North Church | Old North Church
+USS Constitution | USS Constitution | 42.3727, -71.0565
+Bunker Hill Monument | Bunker Hill Monument
+
+= las-vegas | 🎰 | sights | Neon Las Vegas | Paris, Venice, Egypt and New York on one street.
+Welcome sign | Welcome to Fabulous Las Vegas sign
+Luxor | Luxor Las Vegas
+New York-New York | New York-New York Hotel and Casino
+Bellagio | Bellagio (resort)
+Paris Las Vegas | Paris Las Vegas
+Caesars Palace | Caesars Palace
+The Venetian | The Venetian Las Vegas
+The Strat | The Strat
+Fremont Street | Fremont Street Experience
+
+= hollywood | 🎬 | sights | Hollywood dreams | Stars in the pavement and an observatory above the city.
+Santa Monica Pier | Santa Monica Pier
+Beverly Hills | Beverly Hills, California
+Sunset Strip | Sunset Strip | 34.0906, -118.3860
+Chinese Theatre | Grauman's Chinese Theatre
+Walk of Fame | Hollywood Walk of Fame | 34.1016, -118.3340
+Hollywood Bowl | Hollywood Bowl
+Griffith Observatory | Griffith Observatory
+
+= havana | 🚗 | sights | Old Havana | Old cars, sea spray and salsa.
+Plaza Vieja | Plaza Vieja, Havana
+Havana Cathedral | Havana Cathedral | 23.1412, -82.3519
+La Bodeguita | La Bodeguita del Medio
+El Capitolio | El Capitolio
+Malecón | Malecón, Havana | 23.1405, -82.3780
+Hotel Nacional | Hotel Nacional de Cuba
+Plaza de la Revolución | Plaza de la Revolución
+
+= mexico-city | 🌮 | sights | Mexico City murals | From an Aztec temple to a castle in the park.
+Templo Mayor | Templo Mayor
+Metropolitan Cathedral | Mexico City Metropolitan Cathedral
+Palacio de Bellas Artes | Palacio de Bellas Artes
+Monument to the Revolution | Monumento a la Revolución
+Angel of Independence | Angel of Independence
+Chapultepec Castle | Chapultepec Castle
+Anthropology Museum | National Museum of Anthropology (Mexico)
+
+= rio | 🏖️ | sights | Rio from beach to Christ | Along Copacabana and up to the statue above the city.
+Museum of Tomorrow | Museum of Tomorrow | -22.8950, -43.1795
+Selarón Steps | Escadaria Selarón
+Sugarloaf | Sugarloaf Mountain | -22.9551, -43.1664
+Copacabana | Copacabana Palace
+Ipanema | Ipanema
+Lagoon | Rodrigo de Freitas Lagoon | -22.9767, -43.2170
+Botanical Garden | Rio de Janeiro Botanical Garden
+Christ the Redeemer | Christ the Redeemer (statue)
+
+= buenos-aires | 💃 | sights | Tango in Buenos Aires | Coloured houses in La Boca to a bookshop in a theatre.
+La Bombonera | La Bombonera | -34.6350, -58.3645
+Caminito | Caminito
+San Telmo | San Telmo, Buenos Aires
+Casa Rosada | Casa Rosada
+Puente de la Mujer | Puente de la Mujer
+Obelisco | Obelisco de Buenos Aires
+Teatro Colón | Teatro Colón
+El Ateneo bookshop | El Ateneo Grand Splendid
+Recoleta Cemetery | La Recoleta Cemetery
+Floralis Genérica | Floralis Genérica
+
+= sydney | 🐨 | sights | Sydney to Bondi | The Opera House, the bridge and the cliffs to the beach.
+Luna Park | Luna Park Sydney
+Harbour Bridge | Sydney Harbour Bridge | -33.8560, 151.2075
+Opera House | Sydney Opera House
+Botanic Garden | Royal Botanic Garden, Sydney
+Hyde Park | Hyde Park, Sydney
+Centennial Park | Centennial Park, New South Wales
+Coogee Beach | Coogee, New South Wales | -33.9205, 151.2575
+Bronte Beach | Bronte Beach | -33.9035, 151.2680
+Bondi Beach | Bondi Beach | -33.8910, 151.2755
+
+= melbourne | ☕ | sights | Melbourne laneways | Street art, a prison with a past and the bay.
+Royal Exhibition Building | Royal Exhibition Building
+Old Melbourne Gaol | Old Melbourne Gaol
+Queen Victoria Market | Queen Victoria Market
+Hosier Lane | Hosier Lane | -37.8165, 144.9692
+Flinders Street Station | Flinders Street railway station
+Royal Botanic Gardens | Royal Botanic Gardens Victoria | -37.8300, 144.9800
+Shrine of Remembrance | Shrine of Remembrance
+Luna Park | Luna Park, Melbourne
+
+= alaska-chile | 🌎 | journey | Alaska to Chile | The whole length of the Americas. The longest walk there is, with a bit of jungle in the middle where no road goes.
+Prudhoe Bay | Prudhoe Bay, Alaska | 70.2000, -148.4600
+Coldfoot | Coldfoot, Alaska
+Fairbanks | Fairbanks, Alaska
+Tok | Tok, Alaska
+Whitehorse | Whitehorse, Yukon
+Watson Lake | Watson Lake, Yukon
+Liard Hot Springs | Liard River Hot Springs Provincial Park
+Dawson Creek | Dawson Creek
+Jasper | Jasper National Park | 52.8734, -118.0820
+Lake Louise | Lake Louise (Alberta)
+Banff | Banff, Alberta
+Glacier National Park | Glacier National Park (U.S.) | 48.4990, -113.9850
+Missoula | Missoula, Montana
+Yellowstone | Yellowstone National Park | 44.4600, -110.8300
+Salt Lake City | Salt Lake City
+Monument Valley | Monument Valley | 37.0042, -110.1735
+Grand Canyon | Grand Canyon | 36.0579, -112.1430
+Tucson | Tucson, Arizona
+Chihuahua | Chihuahua City
+Zacatecas | Zacatecas City
+Teotihuacan | Teotihuacan
+Mexico City | Mexico City
+Oaxaca | Oaxaca City
+San Cristóbal de las Casas | San Cristóbal de las Casas
+Antigua Guatemala | Antigua Guatemala
+San Salvador | San Salvador
+Granada | Granada, Nicaragua
+San José | San José, Costa Rica
+Panama Canal | Panama Canal | 8.9490, -79.5650
+Yaviza | Yaviza | 8.1570, -77.6920
+Turbo | Turbo, Colombia | 8.0950, -76.7280
+Medellín | Medellín
+Cali | Cali
+Quito | Quito
+Cuenca | Cuenca, Ecuador
+Chan Chan | Chan Chan
+Lima | Lima
+Nazca Lines | Nazca Lines | -14.7000, -75.1100
+Cusco | Cusco
+Lake Titicaca | Lake Titicaca | -15.8400, -70.0230
+La Paz | La Paz
+Salar de Uyuni | Salar de Uyuni | -20.4630, -66.8250
+San Pedro de Atacama | San Pedro de Atacama
+Antofagasta | Hand of the Desert | -24.1580, -70.1570
+Santiago | Santiago
+Villarrica volcano | Villarrica (volcano) | -39.2720, -71.9770
+Puerto Montt | Puerto Montt
+Bariloche | Bariloche
+Cave of the Hands | Cueva de las Manos | -46.6030, -70.9330
+Fitz Roy | Fitz Roy | -49.3310, -72.8860
+Perito Moreno Glacier | Perito Moreno Glacier | -50.4690, -73.0270
+Torres del Paine | Torres del Paine National Park | -51.2590, -72.3420
+Punta Arenas | Punta Arenas
+
+= route-66 | 🛣️ | journey | Route 66 | The Mother Road, from Chicago's lake to the Pacific.
+Chicago | Millennium Park
+Springfield | Springfield, Illinois
+St. Louis | Gateway Arch
+Meramec Caverns | Meramec Caverns
+Tulsa | Tulsa, Oklahoma
+Oklahoma City | Oklahoma City
+Cadillac Ranch | Cadillac Ranch
+Santa Fe | Santa Fe, New Mexico
+Albuquerque | Albuquerque, New Mexico
+Petrified Forest | Petrified Forest National Park | 35.0650, -109.7810
+Meteor Crater | Meteor Crater | 35.0330, -111.0230
+Flagstaff | Flagstaff, Arizona
+Oatman | Oatman, Arizona
+Barstow | Barstow, California
+Santa Monica | Santa Monica Pier
+
+= grand-canyon | 🏜️ | sights | Along the Grand Canyon | The path on the rim, with a mile of nothing beside you.
+Hermit's Rest | Hermit's Rest | 36.0613, -112.2125
+Lookout Studio | Lookout Studio | 36.0576, -112.1420
+El Tovar Hotel | El Tovar Hotel | 36.0575, -112.1375
+Yavapai Point | Grand Canyon Village, Arizona | 36.0660, -112.1170
+Mather Point | Mather Point | 36.0617, -112.1077
+
+= icefields | 🍁 | journey | Icefields Parkway | Turquoise lakes and glaciers through the Canadian Rockies.
+Banff | Banff, Alberta
+Johnston Canyon | Johnston Canyon | 51.2454, -115.8400
+Lake Louise | Lake Louise (Alberta)
+Peyto Lake | Peyto Lake
+Columbia Icefield | Columbia Icefield | 52.2200, -117.2240
+Athabasca Falls | Athabasca Falls
+Jasper | Jasper, Alberta
+
+= yucatan | 🗿 | journey | Secrets of the Maya | Jungle pyramids, a yellow town and a temple at the sea.
+Uxmal | Uxmal
+Mérida | Mérida, Yucatán
+Izamal | Izamal
+Chichen Itza | Chichen Itza | 20.6815, -88.5710
+Valladolid | Valladolid, Yucatán
+Coba | Coba | 20.4930, -87.7340
+Tulum | Tulum
+
+= inca | 🦙 | journey | Cusco to Machu Picchu | Through the Sacred Valley of the Incas.
+Cusco | Cusco
+Sacsayhuamán | Saksaywaman
+Pisac | Písac
+Ollantaytambo | Ollantaytambo
++ -13.1745, -72.5590
++ -13.1547, -72.5254
+Machu Picchu | Machu Picchu | -13.1650, -72.5447
+
+= patagonia | 🏔️ | journey | Patagonia's towers | Granite towers, a grey glacier and a lot of wind.
+Base of the towers | Cordillera Paine | -50.9660, -72.8700
+French Valley | Cuernos del Paine | -51.0140, -73.0100
++ -51.0733, -73.0945
+~
+Grey Glacier | Grey Glacier | -51.0085, -73.1790
+
+= tokaido | 🗻 | journey | The Tōkaidō road | The samurai road from Kyoto to Tokyo, past Mount Fuji.
+Kyoto | Sanjō Ōhashi
+Lake Biwa | Lake Biwa | 34.9720, 135.9060
+Nagoya | Nagoya Castle
+Hamamatsu | Hamamatsu Castle
+Shizuoka | Shizuoka (city)
+Mount Fuji | Mount Fuji | 35.1360, 138.6200
+Hakone | Hakone
+Kamakura | Kōtoku-in
+Yokohama | Yokohama
+Tokyo | Nihonbashi
+
+= great-wall | 🧱 | journey | Along the Great Wall | From Beijing past the wall's best parts to the sea.
+Badaling | Badaling
+Juyong Pass | Juyong Pass
+Ming tombs | Ming tombs | 40.2530, 116.2200
+Mutianyu | Mutianyu
+Gubeikou | Gubeikou
+Jinshanling | Jinshanling
+Eastern Qing tombs | Eastern Qing tombs
+Shanhai Pass | Shanhai Pass
+
+= silk-road | 🐪 | journey | The Silk Road | From China's old capital through deserts and over the mountains to Samarkand.
+Xi'an | Terracotta Army
+Tianshui | Maijishan Grottoes
+Lanzhou | Lanzhou
+Zhangye | Zhangye
+Jiayuguan | Jiayu Pass
+Dunhuang | Mogao Caves
+Turpan | Gaochang
+Ürümqi | Ürümqi
+Almaty | Almaty
+Issyk-Kul | Issyk-Kul | 42.6480, 77.0880
+Bishkek | Bishkek
+Tashkent | Tashkent
+Samarkand | Registan
+
+= vietnam | 🍜 | journey | Vietnam, north to south | From the lakes of Hanoi to busy Saigon.
+Hanoi | Hoàn Kiếm Lake
+Ninh Bình | Tràng An
+Vinh | Vinh
+Phong Nha | Phong Nha-Kẻ Bàng National Park | 17.6090, 106.3070
+Huế | Imperial City of Huế
+Da Nang | Dragon Bridge (Da Nang)
+Hội An | Hội An Ancient Town | 15.8772, 108.3270
+Nha Trang | Nha Trang
+Đà Lạt | Da Lat
+Ho Chi Minh City | Notre-Dame Cathedral Basilica of Saigon
+
+= golden-triangle | 🐘 | journey | India's golden triangle | Red forts, pink palaces and the Taj Mahal.
+Delhi | Red Fort
+Humayun's Tomb | Humayun's Tomb
+Mathura | Mathura
+Taj Mahal | Taj Mahal | 27.1680, 78.0420
+Fatehpur Sikri | Fatehpur Sikri
+Abhaneri stepwell | Chand Baori
+Jaipur | Hawa Mahal
+Amber Fort | Amber Fort
+
+= everest | 🚠 | journey | To Everest Base Camp | Prayer flags, swinging bridges and thin air.
+Lukla | Lukla
+Namche Bazaar | Namche Bazaar
+Tengboche | Tengboche Monastery
+Dingboche | Dingboche
++ 27.9485, 86.8105
+~ 27.9640, 86.8180
+~
+Gorak Shep | Gorakshep | 27.9810, 86.8290
+~
+Everest Base Camp | Everest base camps | 28.0043, 86.8570
+
+= petra | 🏺 | journey | Desert road to Petra | From Amman past the Dead Sea to a city carved from rock.
+Amman | Amman Citadel | 31.9545, 35.9350
+Mount Nebo | Mount Nebo
+Madaba | Madaba Map
+Kerak | Kerak Castle
+Dana | Dana Biosphere Reserve | 30.6750, 35.6100
+Petra | Petra | 30.3220, 35.4517
+
+= nile | 🛶 | journey | Up the Nile | From the pyramids to the temples in the far south.
+Giza | Great Pyramid of Giza
+Saqqara | Pyramid of Djoser
+Minya | Minya, Egypt
+Abydos | Abydos, Egypt
+Dendera | Dendera Temple complex
+Luxor | Karnak
+Valley of the Kings | Valley of the Kings
+Edfu | Temple of Edfu
+Kom Ombo | Temple of Kom Ombo
+Aswan | Aswan
+Abu Simbel | Abu Simbel
+
+= sahara | 🌵 | journey | Marrakech to the Sahara | Over the Atlas and into the dunes.
+Marrakech | Jemaa el-Fnaa
+Tizi n'Tichka | Tizi n'Tichka
+Aït Benhaddou | Aït Benhaddou
+Ouarzazate | Ouarzazate
+Todgha Gorge | Todgha Gorge
+Rissani | Rissani
+Merzouga | Merzouga
+
+= safari | 🦁 | journey | The great safari | From Nairobi past the wildebeest to the foot of Kilimanjaro.
+Nairobi | Nairobi
+Lake Naivasha | Lake Naivasha | -0.7170, 36.4310
+Maasai Mara | Maasai Mara | -1.4060, 35.1010
+Serengeti | Serengeti National Park | -2.4340, 34.8220
+Olduvai Gorge | Olduvai Gorge
+Ngorongoro Crater | Ngorongoro Conservation Area | -3.2460, 35.4880
+Arusha | Arusha
+Kilimanjaro | Mount Kilimanjaro | -3.2440, 37.5150
+
+= garden-route | 🐋 | journey | South Africa's Garden Route | Whales, ostriches and forests along the south coast.
+Cape Town | Cape Town City Hall
+Hermanus | Hermanus
+Cape Agulhas | Cape Agulhas
+Mossel Bay | Mossel Bay
+Oudtshoorn | Oudtshoorn
+Knysna | Knysna
+Tsitsikamma | Tsitsikamma National Park | -34.0210, 23.8800
+Jeffreys Bay | Jeffreys Bay
+Gqeberha | Port Elizabeth
+
+= great-ocean-road | 🌊 | journey | Great Ocean Road | Surf, rainforest and the Twelve Apostles.
+Torquay | Torquay, Victoria
+Bells Beach | Bells Beach, Victoria | -38.3690, 144.2780
+Split Point Lighthouse | Split Point Lighthouse
+Lorne | Lorne, Victoria
+Apollo Bay | Apollo Bay
+Cape Otway | Cape Otway Lighthouse
+Twelve Apostles | The Twelve Apostles (Victoria) | -38.6640, 143.1050
+Loch Ard Gorge | Loch Ard Gorge
+Warrnambool | Warrnambool
+
+= outback | 🦘 | journey | Into the red centre | Red sand, big sky and one enormous rock.
+Alice Springs | Alice Springs
+Finke Gorge | Hermannsburg, Northern Territory
+Kings Canyon | Kings Canyon (Northern Territory)
+Kata Tjuta | Kata Tjuta | -25.3000, 130.7300
+Uluru | Uluru | -25.3450, 131.0210
+
+= new-zealand | 🥝 | journey | New Zealand, top to bottom | Volcanoes, sheep and fjord country, with the ferry between the islands.
+Cape Reinga | Cape Reinga
+Waitangi | Waitangi Treaty Grounds
+Auckland | Sky Tower (Auckland)
+Hobbiton | Hobbiton Movie Set
+Rotorua | Whakarewarewa
+Tongariro | Tongariro National Park | -39.2030, 175.5400
+Wellington | Wellington
+Nelson | Nelson, New Zealand
+Franz Josef | Franz Josef / Waiau
+Queenstown | Queenstown, New Zealand
+Milford Sound | Milford Sound | -44.6710, 167.9260
+Bluff | Bluff, New Zealand
+
+= iceland | 🌋 | journey | Fire and ice in Iceland | Geysers, waterfalls and a beach full of ice.
+Reykjavík | Hallgrímskirkja
+Þingvellir | Þingvellir
+Geysir | Geysir
+Gullfoss | Gullfoss
+Seljalandsfoss | Seljalandsfoss
+Skógafoss | Skógafoss
+Vík | Vík í Mýrdal
+Skaftafell | Skaftafell
+Jökulsárlón | Jökulsárlón
+
+= norway | 🦌 | journey | To the North Cape | Fjords, islands and the midnight sun at the top of Europe.
+Trondheim | Nidaros Cathedral
+Mosjøen | Mosjøen
+Arctic Circle | Saltfjellet | 66.5510, 15.3210
+Bodø | Bodø Municipality | 67.2830, 14.3800
+Narvik | Narvik
+Tromsø | Arctic Cathedral
+Alta | Rock carvings at Alta
+North Cape | North Cape (Norway)

@@ -34,7 +34,7 @@ test("wind from the front slows, from behind helps", () => {
 test("streaks and weather achievements use the walker's own clock", () => {
   const w = (at, more) => ({ at, belt_km: 1, weather: null, headwind: null, arrived: false, route_total: 9, ...more });
   const got = Object.fromEntries(replay([w("2026-12-29T12:00:00+01:00"), w("2026-12-30T12:00:00+01:00"), w("2026-12-30T18:00:00+01:00"),
-    w("2026-12-31T06:30:00+01:00", { weather: weather(30, 0, 73, -2), headwind: 25 })]).map(a => [a.key, a.earned_at]));
+    w("2026-12-31T06:30:00+01:00", { weather: weather(30, 0, 73, -2), headwind: 25 })]).achievements.map(a => [a.key, a.earned_at]));
   for (const k of ["streak3", "snow", "frost", "headwind", "early"]) assert.ok(got[k], k);
   for (const k of ["streak7", "tailwind", "late"]) assert.equal(got[k], null, k);
   assert.deepEqual(streaks(["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-27"], "2026-12-28"), [1, 3]);

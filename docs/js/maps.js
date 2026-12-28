@@ -140,18 +140,6 @@ export const can3d = () => {
   try { return Boolean(document.createElement("canvas").getContext("webgl2")); } catch { return false; }
 };
 
-// Seen from behind, because the map turns in the direction you walk.
-const WALKER = `<svg viewBox="0 0 40 72" aria-hidden="true">
-  <ellipse cx="20" cy="68" rx="13" ry="3.4" fill="#0c2958" opacity=".28"/>
-  <g class="leg"><path d="M16.5 42v23" stroke="#1d2b45" stroke-width="6.5" stroke-linecap="round"/><path d="M14 66h5" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/></g>
-  <g class="leg two"><path d="M23.5 42v23" stroke="#1d2b45" stroke-width="6.5" stroke-linecap="round"/><path d="M21 66h5" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/></g>
-  <g class="arm two"><path d="M10 24 7 40" stroke="#a31624" stroke-width="5.5" stroke-linecap="round"/><circle cx="6.8" cy="42" r="2.8" fill="#e8b48f"/></g>
-  <g class="arm"><path d="M30 24l3 16" stroke="#a31624" stroke-width="5.5" stroke-linecap="round"/><circle cx="33.2" cy="42" r="2.8" fill="#e8b48f"/></g>
-  <rect x="10" y="19" width="20" height="26" rx="7" fill="#c8202f"/>
-  <rect x="13" y="22" width="14" height="17" rx="4" fill="#f2a900"/><path d="M13 30h14" stroke="#b87f00" stroke-width="1.6"/>
-  <circle cx="20" cy="10" r="7.5" fill="#e8b48f"/><path d="M12.2 10.500a7.8 7.8 0 1 1 15.6 0c0 3-3 4.5-7.8 4.500s-7.8-1.5-7.8-4.500z" fill="#4a3324"/>
-</svg>`;
-
 let library, base;  // kept, so switching back to 3D is quick
 async function load() {
   if (!library) {
@@ -217,8 +205,8 @@ const HOUSES = layer => ({ ...layer, paint: { ...layer.paint, "fill-extrusion-op
 const line = coordinates => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
 const none = { type: "FeatureCollection", features: [] };
 
-/** failed is called when the 3D map can't go on; slow when this device can't keep up. */
-export async function walkView(box, points, { dragged, open, failed, slow }, look) {
+/** person is the walker as SVG. failed is called when the 3D map can't go on; slow when this device can't keep up. */
+export async function walkView(box, points, { dragged, open, failed, slow, person }, look) {
   await load();
   const { Map: GLMap, Marker, NavigationControl, LngLatBounds } = library;
   const el = document.createElement("div");
@@ -269,7 +257,7 @@ export async function walkView(box, points, { dragged, open, failed, slow }, loo
   let spots = [], pins = [], mates = [], pinned = null, planted = null, frame = null, before = 0, drawn = 0, frames = 0, late = 0, stopped;
   const figure = document.createElement("div");
   figure.className = "person";
-  figure.innerHTML = WALKER;
+  figure.innerHTML = person;
   const walker = new Marker({ element: figure, anchor: "bottom", offset: [0, 5] }).setLngLat(coordinates[0]).addTo(map);
   figure.style.zIndex = 3;
   const place = km => { const [lat, lon] = pointAt(points, km)[0]; return [lon, lat]; };

@@ -151,20 +151,83 @@ thead th { color: var(--soft); vertical-align: bottom; line-height: 1.2; }
 tbody tr:last-child > * { border: 0; }
 .me > * { font-weight: 800; }
 
-.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 1rem; align-items: start; }
-.postcard { background: #fff; padding: .7rem .7rem 1rem; box-shadow: 0 0 0 1px var(--line), 0 3px 10px rgb(12 30 60 / .12); }
-.postcard .stack { padding: .9rem .4rem 0; }
-.postcard h3 { font-size: 1.25rem; line-height: 1.2; }
-.picture { position: relative; }
-.picture img, .nophoto { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; background: var(--pale); }
-.nophoto { display: grid; place-items: center; text-align: center; padding: 1rem; }
+.choices { display: flex; flex-wrap: wrap; gap: .4rem; }
+@media (max-width: 40rem) { .choices { flex-wrap: nowrap; overflow-x: auto; margin-inline: -1rem; padding: 3px 1rem .5rem; scrollbar-width: none; } .choices button { flex: none; } }
+.choices [aria-pressed=true] { background: var(--blue); color: #fff; }
+.full { width: 100%; }
+
+/* postcards: --one and --two are the colours of the country */
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 46%), 1fr)); gap: .9rem; align-items: start; }
+.postcard { display: block; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: none; transition: transform .18s; }
+.postcard:hover { background: none; }
+@media (hover: hover) { .postcard:hover { transform: rotate(-1.5deg) scale(1.03); } }
+.front {
+  position: relative; container-type: inline-size; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 10px; border: 7px solid #fff; color: #fff; text-align: left;
+  background: linear-gradient(135deg, var(--one), var(--two)); box-shadow: 0 0 0 1px rgb(12 30 60 / .14), 0 6px 16px rgb(12 30 60 / .22);
+}
+.front img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(1.25) contrast(1.04); }
+.front::before {  /* the colours run up from the corner, over the photo */
+  content: ""; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(20deg, var(--one) 6%, color-mix(in srgb, var(--one) 72%, transparent) 24%, transparent 52%), linear-gradient(200deg, color-mix(in srgb, var(--two) 70%, transparent), transparent 34%);
+}
+.front::after {  /* the edge of an airmail envelope */
+  content: ""; position: absolute; inset: auto 0 0; height: 3.4%; z-index: 2;
+  background: repeating-linear-gradient(115deg, var(--two) 0 5cqw, #fff 5cqw 8cqw, var(--one) 8cqw 13cqw, #fff 13cqw 16cqw);
+}
+.greeting { position: absolute; left: 4.5cqw; right: 4cqw; bottom: 6cqw; z-index: 3; display: grid; line-height: 1; }
+.greeting small { font-size: max(.68rem, 5cqw); font-weight: 600; font-style: italic; text-shadow: 0 1px 3px rgb(0 0 0 / .55); }
+.greeting b { font-size: 14.5cqw; font-weight: 900; letter-spacing: -.02em; line-height: .95; padding-top: .08em; overflow-wrap: anywhere; text-shadow: .025em .025em 0 rgb(0 0 0 / .55), .06em .06em 0 var(--two), 0 .05em .3em rgb(0 0 0 / .45); }
+.greeting .middle { font-size: 11cqw; }
+.greeting .long { font-size: 8.5cqw; }
+.stamp {
+  position: absolute; right: 3.5cqw; top: 3.5cqw; z-index: 3; width: 17cqw; padding: 1.5cqw 1cqw 1cqw; display: grid; justify-items: center; gap: .5cqw; background: #fff; color: var(--ink); transform: rotate(5deg);
+  --mask: linear-gradient(#000 0 0) center / calc(100% - 2.4cqw) calc(100% - 2.4cqw) no-repeat, radial-gradient(circle, transparent .8cqw, #000 .9cqw) -1.2cqw -1.2cqw / 2.4cqw 2.4cqw; -webkit-mask: var(--mask); mask: var(--mask);
+}
+.stamp i { font-style: normal; font-size: 10cqw; line-height: 1.1; }
+.stamp small { font-size: 2.6cqw; font-weight: 800; line-height: 1; text-align: center; max-width: 100%; overflow: hidden; }
+.front.gold { border-color: #ffcb2e; box-shadow: 0 0 0 1px #c98f00, 0 0 0 4px #ffe89a, 0 6px 18px rgb(201 143 0 / .5); }
+.wonder { position: absolute; left: 3.5cqw; top: 3.5cqw; z-index: 3; padding: .3em .7em .2em; border-radius: 9em; font-size: max(.66rem, 4cqw); font-weight: 800; color: #5b3d00; background: linear-gradient(100deg, #ffe89a, #ffcb2e, #fff3c0, #ffcb2e); }
+.back { display: grid; gap: 1rem; padding: 1.1rem 1rem 1.2rem; border-radius: 10px; background: #fffaf0; border: 7px solid; border-image: repeating-linear-gradient(115deg, var(--one) 0 14px, #fff 14px 22px, var(--two) 22px 36px, #fff 36px 44px) 7; }
+.address { position: relative; display: grid; gap: .1rem; padding-right: 6.5rem; min-height: 5.5rem; align-content: end; }
+.address p { border-bottom: 1.5px solid #cdbfa5; padding: .3rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
+@media (min-width: 40rem) { dialog.mail { width: min(38rem, calc(100vw - 2rem)); } .back { grid-template-columns: 1.3fr 1fr; } .address { border-left: 1.5px solid #cdbfa5; padding: 6rem 0 0 1rem; } }
 .postmark {
-  position: absolute; right: .6rem; bottom: -1.1rem; width: 5rem; height: 5rem; border-radius: 50%; display: grid; place-items: center;
-  text-align: center; font-size: .85rem; line-height: 1.1; font-weight: 800; color: var(--red); background: rgb(255 255 255 / .92);
+  position: absolute; right: 0; top: 0; width: 5.5rem; height: 5.5rem; border-radius: 50%; display: grid; place-items: center;
+  text-align: center; font-size: .85rem; line-height: 1.1; font-weight: 800; color: var(--red);
   border: 2px solid var(--red); outline: 1px solid var(--red); outline-offset: -7px; padding: .8rem; transform: rotate(-12deg);
 }
+.arriving .postcard { animation: land .5s ease-out backwards; }
+.arriving .postcard:nth-child(2) { animation-delay: .15s; }
+.arriving .postcard:nth-child(n+3) { animation-delay: .3s; }
+.arriving .postcard:only-child { grid-column: 1 / -1; }
+@keyframes land { from { opacity: 0; transform: translateY(-2rem) rotate(8deg) scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .arriving .postcard { animation: none; } }
+.land { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; align-items: baseline; margin-top: .6rem; }
+.land .track { grid-column: 1 / -1; height: 8px; }
+.waiting { display: flex; flex-wrap: wrap; gap: .5rem; }
+.waiting li { background: var(--paper); padding: .45rem .8rem .35rem; border-radius: 6px; }
+.nophoto { width: 100%; aspect-ratio: 3 / 2; background: var(--pale); display: grid; place-items: center; text-align: center; padding: 1rem; }
+
+/* outfits */
+.figure svg { display: block; width: 100%; height: 100%; }
+.dressing { display: grid; gap: 1rem; }
+.mirror { display: grid; place-items: center; padding: 1rem; background: linear-gradient(#bfe3ff 0 62%, #a9d68c 62%); }
+.mirror .figure { width: 11rem; height: 11.5rem; }
+.closet { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .7rem; }
+.closet button { width: 100%; height: 100%; padding: .6rem .5rem .7rem; display: grid; align-content: start; justify-items: center; gap: .15rem; border: 3px solid transparent; border-radius: 8px; background: var(--paper); color: var(--ink); text-align: center; line-height: 1.25; }
+.closet button[aria-pressed=true] { border-color: var(--blue); background: var(--pale); color: var(--ink); }
+.closet .figure { width: 6rem; height: 6.2rem; }
+.closet .soft { font-size: .9rem; font-weight: 500; }
+.closet .locked { opacity: 1; background: none; box-shadow: inset 0 0 0 1px #b4c0cd; }
+.closet .locked .figure { filter: grayscale(1) brightness(.75); opacity: .4; }
+.closet .track { margin-top: .3rem; }
+@media (min-width: 52rem) { .dressing { grid-template-columns: 17rem 1fr; align-items: start; } .mirror { position: sticky; top: 1rem; min-height: 22rem; } .mirror .figure { width: 14rem; height: 14.5rem; } }
+.me-now { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .8rem; }
+.me-now .figure { width: 5.2rem; height: 6.4rem; }
+.friend { animation: none; }
+.walking .friend { animation: leg .4s infinite alternate ease-in-out; }
+.flags { font-size: 1.15rem; line-height: 1.3; letter-spacing: .05em; }
 .credit { font-size: .85rem; color: var(--soft); }
-dialog .postcard { padding: 0; box-shadow: none; }
 
 .ready { background: var(--paper); padding: 1.1rem 1.2rem; display: flex; gap: 1.2rem; align-items: center; }
 .ready > svg { width: clamp(5rem, 20vw, 8rem); flex: none; }
@@ -375,3 +438,6 @@ legend { padding: 0; font-weight: 700; margin-bottom: .3rem; }
 /* keep some of the photo in sight when there is little height, or when the extra buttons are open */
 @media (max-width: 40rem) and (max-height: 38rem) { .tour .tale { -webkit-line-clamp: 3; } }
 @media (max-width: 40rem), (orientation: landscape) and (max-height: 30rem) { .tour:has(.live.open) .tale { -webkit-line-clamp: 2; } }
+dialog .badges { gap: .6rem; }
+dialog .badges li { padding: 0; }
+dialog .medal { width: 2.9rem; height: 2.9rem; font-size: 1.4rem; border-width: 3px; }
