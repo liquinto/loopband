@@ -1,0 +1,10 @@
+{
+  "name": "LoopBand",
+  "short_name": "LoopBand",
+  "description": "Walk virtual routes on your treadmill.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#e9eef3",
+  "theme_color": "#123a7c",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
