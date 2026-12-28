@@ -124,31 +124,59 @@ function pickUpBelt(route) {
   belt.treadmill.begin(old.counter);
   return true;
 }
-const chooseProblem = e => e.name === "NotFoundError" ? "" : `Bluetooth didn't work: ${e.message}`;  // NotFoundError: closed the list
-const notChosen = e => { const text = chooseProblem(e); if (text) toast(text); };
-
 const onIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const bluefy = text => h("a", { href: "https://apps.apple.com/app/id1492822055", target: "_blank", rel: "noopener" }, text);
-const copyAddress = () => { const b = h("button", { type: "button", onclick: () => busy(b, null, async () => { await navigator.clipboard.writeText(location.origin + location.pathname); toast("Copied. Paste it in Bluefy's address bar."); }) }, "Copy the address"); return b; };
+const inSafari = () => !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo|Brave/.test(navigator.userAgent);
+const fromHomeScreen = () => navigator.standalone === true;  // a page opened from an icon gets no extensions
+/** beacio is an extension for Safari that adds Bluetooth. It leaves these marks on a page. */
+const hasBeacio = () => Boolean(navigator.beacio?.__beacio || globalThis.__beacio || document.documentElement.dataset.beacioInstalled || document.documentElement.dataset.beacioExtension);
 
-/** On an iPhone, say from the start which browser the treadmill needs. */
+/** Why no treadmill was chosen. Empty when someone just closed the list. */
+function chooseProblem(e) {
+  if (e.name !== "NotFoundError") return `Bluetooth didn't work: ${e.message}`;
+  return hasBeacio() ? "No treadmill chosen. Did you get no list? Tap the menu button next to Safari's address bar, choose beacio and then Enable Web Bluetooth. After that, press Connect treadmill again." : "";
+}
+
+/** Call back once Bluetooth is there: an extension can add it a moment after the page has loaded. */
+function whenBluetooth(work) {
+  const look = setInterval(() => { if (hasBluetooth()) { clearInterval(look); work(); } }, 400);
+  return () => clearInterval(look);
+}
+
+const outside = (href, text, kind = "") => h("a", { ...kind && { class: kind }, href, target: "_blank", rel: "noopener" }, text);
+const bluefy = kind => outside("https://apps.apple.com/app/id1492822055", kind ? "Get Bluefy" : "Bluefy", kind);
+const page = () => location.origin + location.pathname;
+const openInSafari = () => h("a", { class: "button", href: `x-safari-${page()}` }, "Open in Safari");
+const copyAddress = () => { const b = h("button", { type: "button", onclick: () => busy(b, null, async () => { await navigator.clipboard.writeText(page()); toast("Copied. Paste it in the address bar."); }) }, "Copy the address"); return b; };
+
+/** How to get Bluetooth on this iPhone or iPad, from where someone is now. */
+function iphoneHelp() {
+  const other = h("p", { class: "soft" }, "Or use the free browser ", bluefy(), ", which needs no extension. Open this page there and log in.");
+  if (fromHomeScreen()) return [h("p", {}, "You opened LoopBand from your Home Screen. Extensions such as beacio don't work there. Open it in Safari itself."), h("div", { class: "row" }, openInSafari(), copyAddress()), other];
+  if (!inSafari()) return [h("p", {}, "On an iPhone or iPad, Chrome and other browsers can't use Bluetooth. Safari can, with the free extension ", outside("https://apps.apple.com/app/id6761301368", "beacio"), "."), h("div", { class: "row" }, openInSafari(), copyAddress()), other];
+  return [h("p", {}, "Safari needs the free extension ", outside("https://apps.apple.com/app/id6761301368", "beacio"), ", and your permission to use it on this page:"),
+    h("ol", { class: "steps" }, h("li", {}, "Tap the menu button next to the address bar, then Manage Extensions. Turn beacio on."),
+      h("li", {}, "Open the same menu, tap beacio and choose Always Allow."), h("li", {}, "If it offers Enable Web Bluetooth, tap that too."), h("li", {}, "Reload this page.")),
+    h("p", { class: "soft" }, "Use a normal tab, because extensions are usually off in a private one."),
+    h("div", { class: "row" }, h("button", { type: "button", onclick: () => location.reload() }, "Reload page")), other];
+}
+
+/** On an iPhone, say from the start what the treadmill needs. */
 function iphoneTip() {
-  if (!onIphone() || hasBluetooth() || localStorage.getItem("nobluefy")) return null;
-  const card = h("section", { class: "card stack" }, h("h2", {}, "Using your treadmill with this iPhone or iPad?"),
-    h("p", {}, "Open LoopBand in the free app Bluefy. Safari, Chrome and other browsers here can't use Bluetooth. Everything else works in this browser too."),
-    h("div", { class: "row" }, h("a", { class: "button", href: "https://apps.apple.com/app/id1492822055", target: "_blank", rel: "noopener" }, "Get Bluefy"), copyAddress(),
-      h("button", { type: "button", class: "quiet", onclick: () => { localStorage.setItem("nobluefy", "1"); card.remove(); } }, "Don't show again")));
+  if (!onIphone() || hasBluetooth() || localStorage.getItem("nobluetoothtip")) return null;
+  const card = h("section", { class: "card stack", hidden: true }, h("h2", {}, "Using your treadmill with this iPhone or iPad?"), iphoneHelp(),
+    h("div", {}, h("button", { type: "button", class: "quiet", onclick: () => { localStorage.setItem("nobluetoothtip", "1"); card.remove(); } }, "Don't show again")));
+  const stop = whenBluetooth(() => card.remove()), late = setTimeout(() => { card.hidden = false; }, 1500);
+  cleanup.push(() => { stop(); clearTimeout(late); });
   return card;
 }
 
 function bluetoothDialog(bySpeed) {
-  const phone = onIphone();
-  const d = openDialog(h("h2", {}, "This browser can't reach the treadmill"),
-    phone ? h("p", {}, "Safari, Chrome and other browsers on an iPhone or iPad can't use Bluetooth. The free app ", bluefy("Bluefy"), " can: open this page there and log in.")
-      : h("p", {}, "Open LoopBand in Chrome or Edge to read the distance from the treadmill."),
+  const d = openDialog(h("h2", {}, "No Bluetooth here yet"),
+    onIphone() ? h("div", { class: "stack" }, iphoneHelp()) : h("p", {}, "Open LoopBand in Chrome or Edge to read the distance from the treadmill."),
     h("p", {}, "You can also set the speed yourself, and keep it the same as the treadmill's."),
-    h("div", { class: "row" }, h("button", { type: "button", class: "main", onclick: () => { d.close(); bySpeed(); } }, "Set the speed myself"), phone ? copyAddress() : null,
+    h("div", { class: "row" }, h("button", { type: "button", class: "main", onclick: () => { d.close(); bySpeed(); } }, "Set the speed myself"),
       h("button", { type: "button", class: "quiet", onclick: () => d.close() }, "Cancel")));
+  d.addEventListener("close", whenBluetooth(() => { d.close(); toast("Bluetooth is ready now. Connect your treadmill."); }));
 }
 
 // Keep the screen on while you walk: a locked phone loses its connection to the treadmill.
@@ -975,8 +1003,7 @@ async function routeScreen(current, id) {
         if (!hasBluetooth()) return bluetoothDialog(bySpeed);
         belt = { route: id, id: newId(), trace: [], treadmill: new Treadmill() };
         belt.treadmill.begin();
-        belt.treadmill.choose().catch(notChosen);
-        withTreadmill();
+        withTreadmill(belt.treadmill.choose());
       }) }, "Start walking"),
       h("button", { type: "button", onclick: () => saveWalkDialog(route, "typed", {}, saved) }, "Add a walk")));
   }
@@ -993,13 +1020,14 @@ async function routeScreen(current, id) {
   const clock = s => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
   /** Distance and speed come from the treadmill, over this device's own Bluetooth. */
-  function withTreadmill() {
+  function withTreadmill(choosing) {
     closeUp();
     const distance = h("span"), time = h("p", { class: "soft num" }), state = h("p", { role: "status" });
     let last = null;
     const problem = errorLine();
+    choosing?.catch(e => { problem.textContent = chooseProblem(e); });
     const press = (button, speed) => belt.treadmill.press(button, speed);
-    const choose = h("button", { type: "button", class: "main", onclick: () => { problem.textContent = ""; belt.treadmill.choose().catch(e => { problem.textContent = chooseProblem(e); }); } }, "Connect treadmill");
+    const choose = h("button", { type: "button", class: "main", onclick: () => { problem.textContent = ""; if (!hasBluetooth()) return bluetoothDialog(() => byHand.click()); belt.treadmill.choose().catch(e => { problem.textContent = chooseProblem(e); }); } }, "Connect treadmill");
     const moving = () => ["starting", "running"].includes(last?.belt?.state);
     const finish = h("button", { type: "button", class: "main", disabled: true, onclick: () => busy(finish, problem, async () => {
       if (moving()) await press("stop");

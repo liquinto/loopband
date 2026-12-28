@@ -13,8 +13,10 @@ Accounts and walks are kept in [Supabase](https://supabase.com). There is no bui
 - **On Android, Windows or a Mac**, use Chrome or Edge. Press Start walking and pick
   your treadmill.
 - **On an iPhone or iPad**, everything works in Safari except Bluetooth. To let
-  LoopBand read the treadmill, open the site in the free app
-  [Bluefy](https://apps.apple.com/app/id1492822055).
+  LoopBand read the treadmill, add the free Safari extension
+  [beacio](https://beacio.com/setup) and allow it on this site, or open the site in the
+  free app [Bluefy](https://apps.apple.com/app/id1492822055). The extension doesn't
+  work from an icon on the Home Screen, and Chrome on an iPhone has no Bluetooth.
 - Keep the page open and the screen on while you walk. If the connection drops,
   LoopBand reconnects and catches up with the distance on the treadmill. After closing
   the page, open the route again and press Connect treadmill.
