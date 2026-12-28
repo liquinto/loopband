@@ -4,7 +4,7 @@ import { replay, streaks, ALL } from "./achievements.js";
 import { SUPABASE_KEY, SUPABASE_URL } from "./config.js";
 import * as geo from "./geo.js";
 import * as services from "./services.js";
-import { review } from "./year.js";
+import { cut, review } from "./year.js";
 import { advance, factor, headwind } from "./weather.js";
 
 const db = globalThis.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -487,3 +487,37 @@ export const joinGroup = party => ask(db.rpc("join_party", { which: party }));
 export const companions = id => ask(db.rpc("companions", { route: id }));
 /** Tell the others where you are right now; null when you stop. The database reads "now" as its own time. */
 export const showLive = (id, km) => ask(db.from("routes").update({ live_at_km: km, live_seen: km === null ? null : "now" }).eq("id", id));
+
+// ---------- the social page ----------
+
+/** Landmarks of a route that send a postcard, between two distances. */
+const cardsBetween = (stops, from, to) => stops.filter(([, at, article]) => article && ((from < at && at <= to + 1e-6) || (at === 0 && from === 0))).map(([name, km, article]) => ({ name, km, article }));
+
+/** One of your walks with all you can share of it. */
+export async function shareable(id) {
+  const [w, ready] = await Promise.all([one(db.from("walks").select(`${WALK}, route:routes(start_name, end_name, title, emoji, stops, ready_key, points)`).eq("id", id), "This walk doesn't exist any more."), readyRoutes()]);
+  const { route: r, ...walk } = w;
+  return { ...walk, place: r.title || `${r.start_name} to ${r.end_name}`, emoji: r.emoji, points: r.points, cards: cardsBetween(stopsOf(r, ready), w.from_km, w.to_km) };
+}
+/** The line of a part of a walk, simple enough to send along. */
+export function partOf(points, from, to) {
+  let line = cut(points, from, to).map(p => [...p, 0]), tolerance = (to - from) / 1000;
+  while (line.length > 200) { line = geo.simplify(line, tolerance); tolerance *= 1.5; }
+  return line.map(p => p.slice(0, 2));
+}
+export const shareWalk = (walk, from, to, note, cards) => ask(db.rpc("share_walk", { walk: walk.id, from_km: from, to_km: to, note, line: partOf(walk.points, from, to), cards: cards.map(({ name, article }) => ({ name, article })) }));
+
+/** Posts, newest first. Without before you get the newest ones. */
+export async function feed(before = null) {
+  const posts = await ask(db.rpc("feed", { before })), card = await cardsFor(posts.flatMap(p => p.cards.map(c => c.article))).catch(() => () => null);
+  return posts.map(p => ({ ...p, cards: p.cards.map(c => ({ ...card(c.article), ...c })) }));
+}
+export const deletePost = post => ask(db.rpc("delete_post", { post }));
+export const cheer = (post, yes) => ask(db.rpc("cheer", { post, yes }));
+export const addComment = (post, words) => ask(db.rpc("add_comment", { post, words }));
+export const deleteComment = comment => ask(db.rpc("delete_comment", { comment }));
+export const socialNews = () => ask(db.rpc("social_news"));
+export const friends = () => ask(db.rpc("my_friends"));
+export const addFriend = code => ask(db.rpc("add_friend", { code }));
+export const removeFriend = who => ask(db.rpc("remove_friend", { who }));
+export const newFriendCode = () => ask(db.rpc("new_friend_code"));

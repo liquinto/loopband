@@ -32,11 +32,11 @@ const across = lon => (lon + 180) / 360;
 const down = lat => { const s = Math.sin(lat * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
 
 /** Which map tiles fill a box around these places, and where a place lands in it. */
-export function frame(places, width, height, margin = 70) {
+export function frame(places, width, height, margin = 70, closest = CLOSEST) {
   const xs = places.map(p => across(p[1])), ys = places.map(p => down(p[0]));
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const size = Math.min(TILE * 2 ** CLOSEST, (width - 2 * margin) / Math.max(x1 - x0, 1e-9), (height - 2 * margin) / Math.max(y1 - y0, 1e-9));  // pixels for the whole world
-  const zoom = Math.max(0, Math.min(CLOSEST, Math.round(Math.log2(size / TILE)))), step = size / 2 ** zoom, count = 2 ** zoom;
+  const size = Math.min(TILE * 2 ** closest, (width - 2 * margin) / Math.max(x1 - x0, 1e-9), (height - 2 * margin) / Math.max(y1 - y0, 1e-9));  // pixels for the whole world
+  const zoom = Math.max(0, Math.min(closest, Math.round(Math.log2(size / TILE)))), step = size / 2 ** zoom, count = 2 ** zoom;
   const left = (x0 + x1) / 2 * size - width / 2, top = (y0 + y1) / 2 * size - height / 2, tiles = [];
   for (let y = Math.max(0, Math.floor(top / step)); y < Math.min(count, (top + height) / step); y++) {
     for (let x = Math.floor(left / step); x < (left + width) / step; x++) {
@@ -59,6 +59,34 @@ const BLUE = "#123a7c", RED = "#c8202f", INK = "#14202f", SOFT = "#55647a", GROU
 const number = (n, digits = 0) => n.toLocaleString("en-GB", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const kilometres = n => number(n, n >= 100 ? 0 : 1);
 
+/** Draws a map with these parts of routes, at the top left of where the canvas is now. */
+export async function drawMap(c, parts, width, height, { margin, closest, line = 8 } = {}) {
+  c.beginPath();
+  c.rect(0, 0, width, height);
+  c.clip();
+  c.fillStyle = "#d5dfe6";
+  c.fillRect(0, 0, width, height);
+  if (!parts.length) return;
+  const { tiles, at } = frame(parts.flat(), width, height, margin, closest), images = await Promise.all(tiles.map(t => load(t.url)));
+  images.forEach((img, i) => { const t = tiles[i]; if (img) c.drawImage(img, Math.floor(t.x), Math.floor(t.y), Math.ceil(t.size) + 1, Math.ceil(t.size) + 1); });
+  c.fillStyle = "rgba(233,238,243,.45)";
+  c.fillRect(0, 0, width, height);
+  c.lineCap = c.lineJoin = "round";
+  for (const [color, wide] of [["#fff", line * 1.9], [RED, line]]) {
+    c.strokeStyle = color;
+    c.lineWidth = wide;
+    for (const p of parts) { c.beginPath(); p.map(at).forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); }
+  }
+  if (!images.some(Boolean)) return;
+  c.font = "500 20px Overpass, sans-serif";
+  c.textAlign = "right";
+  const credit = "© OpenStreetMap contributors", wide = c.measureText(credit).width + 24;
+  c.fillStyle = "rgba(255,255,255,.85)";
+  c.fillRect(width - wide, height - 34, wide, 34);
+  c.fillStyle = INK;
+  c.fillText(credit, width - 12, height - 11);
+}
+
 /** The picture, as a canvas. lines holds the points of every route in it. */
 export async function picture(r, lines) {
   const W = 1080, H = 1350, EDGE = 60, canvas = document.createElement("canvas"), c = canvas.getContext("2d");
@@ -79,35 +107,10 @@ export async function picture(r, lines) {
   c.fillStyle = GROUND;
   c.fillRect(0, 0, W, H);
 
-  // The map, with everything you walked.
   const TOP = 290, TALL = 500, parts = r.routes.filter(q => lines.has(q.line)).flatMap(q => q.parts.map(([from, to]) => cut(lines.get(q.line), from, to)));
   c.save();
-  c.beginPath();
-  c.rect(0, TOP, W, TALL);
-  c.clip();
-  c.fillStyle = "#d5dfe6";
-  c.fillRect(0, TOP, W, TALL);
-  if (parts.length) {
-    const { tiles, at } = frame(parts.flat(), W, TALL), images = await Promise.all(tiles.map(t => load(t.url)));
-    c.translate(0, TOP);
-    images.forEach((img, i) => { const t = tiles[i]; if (img) c.drawImage(img, Math.floor(t.x), Math.floor(t.y), Math.ceil(t.size) + 1, Math.ceil(t.size) + 1); });
-    c.fillStyle = "rgba(233,238,243,.45)";
-    c.fillRect(0, 0, W, TALL);
-    c.lineCap = c.lineJoin = "round";
-    for (const [color, wide] of [["#fff", 15], [RED, 8]]) {
-      c.strokeStyle = color;
-      c.lineWidth = wide;
-      for (const p of parts) { c.beginPath(); p.map(at).forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); }
-    }
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    if (images.some(Boolean)) {
-      c.font = "500 20px Overpass, sans-serif";
-      const credit = "© OpenStreetMap contributors", wide = c.measureText(credit).width + 24;
-      c.fillStyle = "rgba(255,255,255,.85)";
-      c.fillRect(W - wide, TOP + TALL - 34, wide, 34);
-      write(credit, W - 12, TOP + TALL - 11, 20, { weight: 500, align: "right" });
-    }
-  }
+  c.translate(0, TOP);
+  await drawMap(c, parts, W, TALL);
   c.restore();
 
   // The signpost on top.

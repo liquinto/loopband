@@ -28,6 +28,8 @@ Accounts and walks are kept in [Supabase](https://supabase.com). There is no bui
 - **Your ghost** shows on the map where you were at this point in your previous walk.
 - **Your year in a picture**, under Log, has your kilometres, favourite places and a map of
   everywhere you walked, to share or save.
+- **Social**: share a walk or a part of it, with its map and postcards. The people in your
+  home and the friends you added with a friend code can see it, cheer and comment.
 - **Recovery code**: you get one when you make an account, and can make a new one under
   Account. It lets you choose a new password without e-mail.
 
@@ -40,7 +42,7 @@ Weather: a 20 km/h headwind costs 12% progress, a 20 km/h tailwind gives 6%, rai
 | File | What it does |
 |---|---|
 | `docs/js/app.js` | All screens |
-| `docs/js/api.js` | Accounts, routes, walks, log, dashboard, walking together |
+| `docs/js/api.js` | Accounts, routes, walks, log, dashboard, walking together, social page |
 | `docs/js/services.js` | Places, routes, weather, Wikipedia, map tiles, street photos |
 | `docs/js/treadmill.js` | Bluetooth: reading the belt, start, stop and speed |
 | `docs/js/maps.js`, `sky.js` | The flat and 3D maps, daylight, seasons and weather |
@@ -57,7 +59,7 @@ A new outside address also has to be added to the Content-Security-Policy in
 
     npm test    # Node 22 or newer, no packages needed
 
-`tests/access.sql` and `tests/challenges.sql` check the database and its access rules, and
+`tests/access.sql`, `tests/challenges.sql` and `tests/social.sql` check the database and its access rules, and
 `tests/local.js` runs the site against a local database. For these, make an empty
 PostgreSQL database and load `tests/local_auth.sql` and then the migrations in order.
 

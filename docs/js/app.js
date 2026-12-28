@@ -3,7 +3,7 @@ import * as past from "./ghost.js";
 import { can3d, drawRoute, flatView, heading, icon, makeMap, offset, pointAt, walkView } from "./maps.js";
 import { clockText, scene } from "./sky.js";
 import { hasBluetooth, Treadmill } from "./treadmill.js";
-import { picture } from "./year.js";
+import { drawMap, picture } from "./year.js";
 
 const main = document.querySelector("#main");
 const top_ = document.querySelector("#top");
@@ -510,7 +510,8 @@ function walkRow(w, extra) {
       h("p", { class: extra ? "soft" : "" }, day(w.at)),
       h("p", { class: "soft" }, [w.minutes ? duration(w.minutes) : null, wind].filter(Boolean).join(", "))),
     h("div", { class: "amount num" }, h("b", {}, km(w.belt_km)),
-      h("p", { class: "soft" }, `${km(gain)} on route`)));
+      h("p", { class: "soft" }, `${km(gain)} on route`),
+      gain >= 0.005 ? h("button", { type: "button", class: "quiet small", "aria-label": `Share your walk of ${day(w.at)}`, onclick: e => busy(e.currentTarget, null, () => shareDialog(w.id)) }, "Share") : null));
 }
 
 /** Check the distance against the treadmill, then save the walk. */
@@ -588,7 +589,8 @@ function resultDialog(route, r) {
     seen,
     r.races.map(q => h("p", {}, h("b", {}, `🥇 You won the race${q.place ? ` to ${q.place}` : ` over ${km(q.target_km)}`}!`))),
     r.earned.length ? h("ul", { class: "badges" }, r.earned.map(a => h("li", {}, h("span", { class: "medal", "aria-hidden": "true" }, a.icon), h("div", {}, h("h3", {}, a.title), h("p", {}, a.how))))) : null,
-    h("button", { type: "button", class: "main", onclick: () => d.close() }, "Close"));
+    h("div", { class: "row" }, h("button", { type: "button", class: "main", onclick: () => d.close() }, "Close"),
+      gain >= 0.005 ? h("button", { type: "button", onclick: e => busy(e.currentTarget, null, async () => { await shareDialog(r.walk.id); d.close(); }) }, "Share this walk") : null));
 }
 
 const EVERYDAY = ["cafe", "bakery", "pub", "ice_cream", "artwork", "theatre", "farm", "station", "park", "water"];
@@ -1216,6 +1218,160 @@ async function collectionScreen(current) {
     locked.length ? h("h2", { class: "gap" }, "Still to earn") : null, h("ul", { class: "badges" }, locked.map(badge))));
 }
 
+// ---------- the social page ----------
+
+/** A small map of what was shared. It draws itself when it comes into view. */
+function sharedMap(place) {
+  const canvas = h("canvas", { class: "shared-map", role: "img", "aria-label": `Map of the walk: ${place}` }), W = canvas.width = 900, H = canvas.height = 420;
+  let turn = 0;
+  const draw = async line => {  // on a canvas of its own, so that an older drawing can't end up on top
+    const mine = ++turn, fresh = document.createElement("canvas");
+    fresh.width = W;
+    fresh.height = H;
+    await drawMap(fresh.getContext("2d"), [line], W, H, { margin: 50, closest: 15, line: 9 });
+    if (mine === turn) canvas.getContext("2d").drawImage(fresh, 0, 0);
+  };
+  return { canvas, draw, whenSeen: line => {
+    const watch = new IntersectionObserver(seen => { if (seen.some(s => s.isIntersecting)) { watch.disconnect(); draw(line); } }, { rootMargin: "300px" });
+    watch.observe(canvas);
+  } };
+}
+
+/** Choose what to share of a walk: all of it or a part, which postcards, and a few words. */
+async function shareDialog(id) {
+  const [walk, { friends, home }] = await Promise.all([api.shareable(id), api.friends()]), error = errorLine(), gain = walk.to_km - walk.from_km;
+  const map = sharedMap(walk.place), STEPS = 100, length = h("b", { class: "num" }), audience = [...home, ...friends.map(f => f.name)];
+  const slider = (name, value) => h("input", { type: "range", min: "0", max: String(STEPS), value: String(value), "aria-label": name });
+  const from = slider("Start of the part", 0), to = slider("End of the part", STEPS), note = h("textarea", { rows: "3", maxlength: "500", placeholder: "How was it?" });
+  const part = h("input", { type: "checkbox" }), sliders = h("div", { class: "stack tight", hidden: true }, h("label", {}, "From", from), h("label", {}, "To", to));
+  const range = () => part.checked ? [walk.from_km + gain * from.value / STEPS, walk.from_km + gain * to.value / STEPS] : [walk.from_km, walk.to_km];
+  const cards = walk.cards.map(c => ({ ...c, box: h("input", { type: "checkbox", checked: true }) })), rows = cards.map(c => h("label", { class: "check" }, c.box, h("span", {}, `📮 ${c.name}`)));
+  const cardBox = h("fieldset", { class: "stack tight" }, h("legend", {}, "Postcards to show"), rows);
+  const inside = c => { const [low, high] = range(); return (c.km > low && c.km <= high + 1e-6) || (c.km === low && low === 0); };
+  let drawing;
+  const show = () => {
+    const [low, high] = range();
+    sliders.hidden = !part.checked;
+    length.textContent = `${km(walk.belt_km * (high - low) / gain)}${part.checked ? ` of ${km(walk.belt_km)}` : ""}`;
+    cards.forEach((c, i) => { rows[i].hidden = !inside(c); });
+    cardBox.hidden = !cards.some(inside);
+    clearTimeout(drawing);
+    drawing = setTimeout(() => map.draw(api.partOf(walk.points, low, high)), 250);
+  };
+  for (const [one, push] of [[from, () => { if (+from.value > +to.value - 2) { from.value = Math.min(+from.value, STEPS - 2); to.value = Math.max(+to.value, +from.value + 2); } }],
+    [to, () => { if (+to.value < +from.value + 2) { to.value = Math.max(+to.value, 2); from.value = Math.min(+from.value, +to.value - 2); } }]]) one.addEventListener("input", () => { push(); show(); });
+  part.addEventListener("change", show);
+  const send = h("button", { class: "main" }, "Share");
+  const d = openDialog(h("h2", {}, "Share this walk"), h("p", {}, `${walk.emoji ? `${walk.emoji} ` : ""}${walk.place}, `, length), map.canvas,
+    h("form", { class: "stack", onsubmit: e => { e.preventDefault(); busy(send, error, async () => {
+      const [low, high] = range();
+      await api.shareWalk(walk, low, high, note.value, cards.filter(c => c.box.checked && inside(c)));
+      d.close();
+      location.hash === "#/social" ? go() : location.hash = "#/social";
+    }); } },
+    h("label", { class: "check" }, part, h("span", {}, "Share only a part of it")), sliders, cardBox, h("label", {}, "Your message (optional)", note),
+    h("p", { class: "soft" }, audience.length ? `${audience.slice(0, 3).join(", ")}${audience.length > 3 ? ` and ${audience.length - 3} more` : ""} can see this, with the map and the day.` : "Only you see this for now. Add friends on the Social page, and they can see it too."), error,
+    h("div", { class: "row" }, send, h("button", { type: "button", class: "quiet", onclick: () => d.close() }, "Cancel"))));
+  show();
+}
+
+/** Pick one of your latest walks to share. */
+async function pickWalkDialog() {
+  const walks = (await api.getLog()).walks.filter(w => w.to_km - w.from_km >= 0.005).slice(0, 8);
+  const d = openDialog(h("h2", {}, "Which walk?"), walks.length ? h("ul", { class: "around" }, walks.map(w => h("li", {}, h("button", { type: "button", onclick: e => busy(e.currentTarget, null, async () => { await shareDialog(w.id); d.close(); }) },
+      h("span", {}, h("b", {}, `${w.emoji ? `${w.emoji} ` : ""}${w.title || journey(w)}`), h("small", {}, `${day(w.at)}, ${km(w.belt_km)}`)))))) : h("p", {}, "You can share a walk after your first one."),
+    h("p", { class: "soft" }, "Older walks have a Share button in your ", h("a", { href: "#/log" }, "log"), "."), h("button", { type: "button", class: "quiet", onclick: () => d.close() }, "Cancel"));
+}
+
+const ago = iso => {
+  const minutes = (Date.now() - new Date(iso)) / 6e4;
+  return minutes < 1 ? "just now" : minutes < 60 ? `${Math.floor(minutes)} min ago` : minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : day(iso);
+};
+
+/** One post on the social page. */
+function postCard(p) {
+  const again = async () => {  // only this post, so the page stays where it is
+    const [now] = await api.feed(p.id + 1);
+    now?.id === p.id ? card.replaceWith(postCard(now)) : card.remove();
+  };
+  const map = sharedMap(p.place), error = errorLine();
+  map.whenSeen(p.line);
+  let cheered = p.cheered;
+  const cheer = h("button", { type: "button", class: "small", onclick: () => busy(cheer, error, async () => { await api.cheer(p.id, !cheered); cheered = !cheered; label(); }) }), who = h("span", { class: "soft" });
+  const label = () => {
+    const names = [...cheered ? ["You"] : [], ...p.cheers];
+    cheer.textContent = p.mine ? `👏 ${names.length}` : cheered ? "👏 Cheered" : "👏 Cheer";
+    cheer.setAttribute("aria-pressed", String(cheered));
+    who.textContent = names.length ? `${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""} cheered` : p.mine ? "No cheers yet" : "";
+  };
+  label();
+  cheer.hidden = p.mine;
+  const words = h("input", { maxlength: "500", required: true, autocomplete: "off" }), send = h("button", {}, "Send");
+  const act = (title, text, action, work) => () => confirmDialog(title, text, action, async () => { await work(); await again(); });
+  const comments = p.comments.map(c => h("li", {}, h("div", {}, h("p", {}, h("b", {}, c.name), " ", h("span", { class: "soft" }, ago(c.created_at))), h("p", {}, c.words)),
+    c.removable ? h("button", { type: "button", class: "quiet small", "aria-label": `Delete the comment by ${c.name}`, onclick: act("Delete this comment?", "It disappears for everyone.", "Delete comment", () => api.deleteComment(c.id)) }, "Delete") : null));
+  const cards = p.cards.map(c => c.photo && c.story ? h("li", {}, h("button", { type: "button", onclick: () => storyDialog(c) }, h("img", { src: c.photo, alt: "", loading: "lazy" }), h("b", {}, c.name))) : h("li", { class: "plain" }, `📮 ${c.name}`));
+  const what = p.whole ? `walked ${km(p.belt_km)}${p.minutes ? ` in ${duration(p.minutes)}` : ""}` : `shared ${km(p.belt_km)} of a walk`;
+  const card = h("article", { class: "card stack post" },
+    h("div", { class: "row spread byline" }, h("p", {}, h("b", {}, p.name), ` ${what}`, h("br"), h("span", { class: "soft" }, ago(p.created_at))),
+      p.mine ? h("button", { type: "button", class: "quiet small danger", onclick: act("Delete this post?", "It disappears for everyone, with its comments. Your walk stays in your log.", "Delete post", () => api.deletePost(p.id)) }, "Delete") : null),
+    p.note ? h("p", { class: "note" }, p.note) : null,
+    h("div", {}, map.canvas, h("h2", { class: "post-place" }, `${p.emoji ? `${p.emoji} ` : ""}${p.place}`), h("p", { class: "soft num" }, `${day(p.walk_at)}, from ${km(p.from_km)} to ${km(p.to_km)} on the route`)),
+    cards.length ? h("ul", { class: "passed" }, cards) : null,
+    h("div", { class: "row" }, cheer, who),
+    comments.length ? h("ul", { class: "comments" }, comments) : null,
+    h("form", { class: "find", onsubmit: e => { e.preventDefault(); busy(send, error, async () => { await api.addComment(p.id, words.value); await again(); }); } }, h("label", {}, "Comment", words), send), error);
+  return card;
+}
+
+/** Your friend code, adding a friend, and who your friends are. */
+async function friendsDialog(again) {
+  const { code, friends } = await api.friends(), error = errorLine(), shown = code.match(/.{4}/g).join("-");
+  const input = h("input", { required: true, maxlength: "20", autocomplete: "off", autocapitalize: "characters", placeholder: "ABCD-1234-EF56" }), add = h("button", {}, "Add");
+  const copy = h("button", { type: "button", class: "small", onclick: () => busy(copy, null, async () => { await navigator.clipboard.writeText(shown); toast("Copied."); }) }, "Copy");
+  const fresh = h("button", { type: "button", class: "quiet", onclick: () => confirmDialog("Make a new friend code?", "The old code stops working. The friends you have stay.", "Make new code", async () => { await api.newFriendCode(); d.close(); friendsDialog(again); }) }, "Make a new code");
+  const d = openDialog(h("h2", {}, "Friends"), h("p", {}, "Give this code to a friend, or enter theirs. You then see what the other shares, both ways."),
+    h("div", { class: "row" }, h("b", { class: "num code" }, shown), copy),
+    h("form", { class: "stack", onsubmit: e => { e.preventDefault(); busy(add, error, async () => { const name = await api.addFriend(input.value); d.close(); toast(`You and ${name} are friends now.`); again(); }); } },
+      h("div", { class: "find" }, h("label", {}, "Your friend's code", input), add), error),
+    friends.length ? h("ul", { class: "comments" }, friends.map(f => h("li", {}, h("b", {}, f.name), h("button", { type: "button", class: "quiet small danger", "aria-label": `Remove ${f.name}`,
+      onclick: () => confirmDialog(`Remove ${f.name}?`, "You no longer see what the other shares, both ways.", "Remove friend", async () => { await api.removeFriend(f.id); d.close(); again(); }) }, "Remove")))) : null,
+    h("div", { class: "row" }, h("button", { type: "button", class: "main", onclick: () => d.close() }, "Close"), fresh));
+}
+
+async function socialScreen(current) {
+  const posts = await api.feed();
+  if (!current()) return;
+  setNews(0);
+  const list = h("div", { class: "stack" }, posts.map(postCard));
+  const share = h("button", { type: "button", class: "main", onclick: () => busy(share, null, pickWalkDialog) }, "Share a walk");
+  const people = h("button", { type: "button", onclick: () => busy(people, null, () => friendsDialog(go)) }, "Friends");
+  let last = posts.at(-1)?.id;
+  const more = h("button", { type: "button", hidden: posts.length < 10, onclick: () => busy(more, null, async () => {
+    const older = await api.feed(last);
+    list.append(...older.map(postCard));
+    last = older.at(-1)?.id;
+    more.hidden = older.length < 10;
+  }) }, "Show older posts");
+  main.replaceChildren(h("div", { class: "page stack" }, h("div", { class: "row spread" }, h("h1", {}, "Social"), h("div", { class: "row" }, people, share)),
+    posts.length ? list : h("div", { class: "empty" }, h("h2", {}, "Nothing shared yet"), h("p", {}, "Share a walk, or a nice part of one, with its map and postcards. Your friends and the people in your home can cheer and comment. Nobody else sees it.")), h("div", {}, more)));
+}
+
+/** The number behind Social in the menu. */
+function setNews(count) {
+  const el = document.querySelector("#news");
+  el.hidden = !count;
+  el.textContent = count > 9 ? "9+" : String(count);
+  el.setAttribute("aria-label", `${count} new`);
+}
+let newsAt = 0;
+function lookForNews() {
+  if (!user || document.visibilityState !== "visible" || Date.now() - newsAt < 60000) return;
+  newsAt = Date.now();
+  api.socialNews().then(setNews).catch(() => {});
+}
+setInterval(lookForNews, 120000);
+
 async function accountScreen() {
   const home = api.home(), code = home.code.match(/.{4}/g).join("-"), alone = home.people.length < 2;
   const joinError = errorLine(), fileError = errorLine(), passwordError = errorLine();
@@ -1262,18 +1418,20 @@ async function go() {
   cleanup.forEach(f => f());
   cleanup = [];
   top_.hidden = !user;
-  if (!user) return loginScreen();
+  if (!user) { newsAt = 0; setNews(0); return loginScreen(); }
   const [, page = "", id] = location.hash.split("/");
-  const tab = page === "year" ? "#/log" : ["log", "collection", "account"].includes(page) ? `#/${page}` : page ? "#/routes" : "#/";
+  const tab = page === "year" ? "#/log" : ["log", "collection", "social", "account"].includes(page) ? `#/${page}` : page ? "#/routes" : "#/";
   for (const a of top_.querySelectorAll("a[href^='#/']:not(.brand)")) {
     a.getAttribute("href") === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   }
+  if (page !== "social") lookForNews();
   try {
     if (page === "new") await newScreen(current);
     else if (page === "route") await routeScreen(current, Number(id));
     else if (page === "log") await logScreen(current);
     else if (page === "year") await yearScreen(current, Number(id) || new Date().getFullYear());
     else if (page === "collection") await collectionScreen(current);
+    else if (page === "social") await socialScreen(current);
     else if (page === "account") await accountScreen();
     else if (page === "routes") await routesScreen(current);
     else await dashboardScreen(current);
