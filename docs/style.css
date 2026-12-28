@@ -221,7 +221,13 @@ tbody tr:last-child > * { border: 0; }
 .closet .locked { opacity: 1; background: none; box-shadow: inset 0 0 0 1px #b4c0cd; }
 .closet .locked .figure { filter: grayscale(1) brightness(.75); opacity: .4; }
 .closet .track { margin-top: .3rem; }
-@media (min-width: 52rem) { .dressing { grid-template-columns: 17rem 1fr; align-items: start; } .mirror { position: sticky; top: 1rem; min-height: 22rem; } .mirror .figure { width: 14rem; height: 14.5rem; } }
+@media (min-width: 52rem) { .dressing { grid-template-columns: 17rem 1fr; align-items: start; } .self { position: sticky; top: 1rem; } .dressing .mirror { min-height: 22rem; } .mirror .figure { width: 14rem; height: 14.5rem; } }
+.face { flex: none; display: block; width: 2.9rem; height: 2.9rem; min-height: 0; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #bfe3ff; box-shadow: 0 0 0 1.5px var(--ink); }
+.face:not(.mate *) { overflow: hidden; }
+.face svg { display: block; width: 100%; height: 100%; }
+.who { display: inline-flex; align-items: center; gap: .7rem; }
+.portrait { display: flex; align-items: center; gap: .9rem; }
+.portrait .face { width: 5rem; height: 5rem; }
 .me-now { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .8rem; }
 .me-now .figure { width: 5.2rem; height: 6.4rem; }
 .friend { animation: none; }
@@ -350,12 +356,14 @@ dialog .passed button { background: var(--ground); }
 .stop { background: var(--red); border-color: var(--red); color: #fff; min-height: 4.2rem; font-size: 1.5rem; }
 .stop:hover { background: #a31624; border-color: #a31624; }
 .mates li { padding: .3rem 0; }
-.mate div { width: 16px; height: 16px; border-radius: 50%; background: #f2a900; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--ink); position: relative; }
+.mates .who { flex-wrap: nowrap; }
+.mate > div { position: relative; }
+.mate .face { width: 36px; height: 36px; }
+.mate .face svg { border-radius: 50%; }
 .mate b {
   position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; background: #ffe08a; color: var(--ink);
   font: 700 .95rem/1 Overpass, sans-serif; padding: .35rem .55rem .25rem; border-radius: 4px; box-shadow: 0 0 0 1.5px var(--ink);
 }
-.maplibregl-map .mate b { margin-bottom: 60px; }
 .wind { display: flex; gap: 1rem; align-items: center; background: var(--paper); padding: .9rem 1rem; }
 .wind svg { width: 3.2rem; height: 3.2rem; flex: none; }
 .live { background: var(--paper); border-top: 5px solid var(--red); padding: 1rem 1.1rem; }
@@ -398,9 +406,10 @@ legend { padding: 0; font-weight: 700; margin-bottom: .3rem; }
 .post [aria-pressed=true] { background: var(--blue); color: #fff; }
 .comments { border-top: 1px solid var(--line); }
 .comments li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
-.comments li > div { min-width: 0; overflow-wrap: anywhere; }
+.comments li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .walks .amount .small { padding-inline: 0; min-height: 2rem; }
 .byline { flex-wrap: nowrap; align-items: flex-start; }
+.byline > p { flex: 1; min-width: 0; }
 
 /* the walking screen on a phone: one slim bar, so the route and the places get the room */
 @media (max-width: 40rem), (orientation: landscape) and (max-height: 30rem) {

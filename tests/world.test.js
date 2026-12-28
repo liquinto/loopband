@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { ALL, SETS, replay } from "../docs/js/achievements.js";
-import { ITEMS, PLAIN, drawWalker, outfit } from "../docs/js/wardrobe.js";
+import { ITEMS, PLAIN, drawFace, drawWalker, outfit } from "../docs/js/wardrobe.js";
 import { continentOf, countryAt, countryName, flag, spread } from "../docs/js/world.js";
 
 const read = name => JSON.parse(readFileSync(new URL(`../docs/data/${name}.json`, import.meta.url), "utf8"));
@@ -76,5 +76,6 @@ test("the ready-made routes are complete", () => {
 test("outfits: only what exists, and all of it can be drawn", () => {
   assert.deepEqual(outfit(null), PLAIN);
   assert.deepEqual(outfit({ hat: "constructor", top: "<b>", legs: "kilt" }), { ...PLAIN, legs: "kilt" });
-  for (const i of ITEMS) assert.ok(!/undefined|NaN|\[object/.test(drawWalker({ [i.slot]: i.id }, true)), i.key);
+  assert.equal(outfit({ body: "woman" }).body, "woman");
+  for (const i of ITEMS) assert.ok(!/undefined|NaN|\[object/.test(drawWalker({ [i.slot]: i.id }, true) + drawFace({ body: "woman", [i.slot]: i.id })), i.key);
 });

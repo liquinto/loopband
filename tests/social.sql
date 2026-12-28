@@ -57,6 +57,15 @@ select pg_temp.as_user('a');
 select (feed() #>> '{1,comments,0,id}')::bigint as comment \gset
 select delete_comment(:comment);
 select jsonb_array_length(feed() #> '{1,comments}') = 0;
+-- Outfits: a friend sees yours, and only the parts that are an outfit.
+insert into lookups (key, value) values ('look', '{"body":"woman","hat":"beret","secret":"x"}');
+select feed() #> '{0,look}' = '{"body":"woman","hat":"beret"}';
+select look is not null from home_people('2026-12-28');
+select pg_temp.fails('select look_of(''00000000-0000-0000-0000-00000000000b'')');
+select pg_temp.as_user('b');
+select my_friends() #> '{friends,0,look}' = '{"body":"woman","hat":"beret"}' and feed() #> '{0,look}' = '{"body":"woman","hat":"beret"}';
+select count(*) = 0 from lookups;
+select pg_temp.as_user('a');
 select remove_friend('00000000-0000-0000-0000-00000000000b');
 select new_friend_code();
 select friend_code <> :'code' from profiles;

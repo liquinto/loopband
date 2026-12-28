@@ -3,7 +3,7 @@ import * as api from "./api.js";
 import { can3d, drawRoute, flatView, heading, icon, makeMap, offset, pointAt, walkView } from "./maps.js";
 import { clockText, scene } from "./sky.js";
 import { hasBluetooth, Treadmill } from "./treadmill.js";
-import { SLOTS, drawWalker } from "./wardrobe.js";
+import { SLOTS, drawFace, drawWalker, wearing } from "./wardrobe.js";
 import { colours, continentOf, continents, countryName, flag } from "./world.js";
 import { drawMap, picture } from "./year.js";
 
@@ -78,6 +78,16 @@ function walkerPicture(look, label = null) {
   const el = h("div", { class: "figure" });
   el.innerHTML = drawWalker(look, true);
   if (label) { el.setAttribute("role", "img"); el.setAttribute("aria-label", label); }
+  return el;
+}
+
+/** Someone's profile picture: their walker's face. Press it to see all they wear. */
+function face(name, look) {
+  const el = h("button", { type: "button", class: "face", "aria-label": `See what ${name} is wearing`, onclick: () => {
+    const things = wearing(look), d = openDialog(h("h2", {}, name), h("div", { class: "mirror" }, walkerPicture(look, `The walker of ${name}, seen from behind`)),
+      h("p", {}, things.length > 1 ? `${things.slice(0, -1).join(", ")} and ${things.at(-1)}` : things.join("")), h("div", {}, h("button", { type: "button", class: "main", onclick: () => d.close() }, "Close")));
+  } });
+  el.innerHTML = drawFace(look);
   return el;
 }
 
@@ -384,7 +394,7 @@ function challenges(d) {
   return h("section", { class: "card stack" }, h("div", { class: "row spread" }, h("h2", {}, "Challenges at home"), h("button", { type: "button", class: "small", onclick: begin }, "Start a race")),
     h("p", {}, h("b", {}, standing), d.last_week.length ? ` Last week's winner: ${names(d.last_week)}, with ${km(d.last_week[0].km)}. 🏆` : ""),
     h("table", {}, h("thead", {}, h("tr", {}, ["Name", "This week", "In total", "Weeks won"].map(t => h("th", { scope: "col" }, t)))),
-      h("tbody", {}, d.people.map(p => h("tr", { class: p.me ? "me" : "" }, h("th", { scope: "row" }, p.name),
+      h("tbody", {}, d.people.map(p => h("tr", { class: p.me ? "me" : "" }, h("th", { scope: "row" }, h("span", { class: "who" }, face(p.name, p.look), p.name)),
         h("td", { class: "num" }, km(p.week_km)), h("td", { class: "num" }, km(p.total_km)), h("td", { class: "num" }, String(trophies(p))))))),
     races.filter(r => !over(r)).map(race), races.filter(over).slice(0, 2).map(race));
 }
@@ -748,7 +758,7 @@ async function routeScreen(current, id) {
     mates.replaceChildren(...(list.length ? list.map(m => {
       const gap = m.at_km - myKm;
       const place = m.arrived ? "has arrived" : Math.abs(gap) < 0.02 ? "is right next to you" : `is ${km(Math.abs(gap))} ${gap > 0 ? "ahead of" : "behind"} you`;
-      return h("li", {}, h("b", {}, m.name), ` ${place}${m.walking ? ", walking now" : ""}`);
+      return h("li", { class: "who" }, face(m.name, m.look), h("span", {}, h("b", {}, m.name), ` ${place}${m.walking ? ", walking now" : ""}`));
     }) : [h("li", { class: "soft" }, "Nobody else yet. The others in your home can join from their Routes page.")]));
   };
   const lookForMates = async () => {
@@ -1281,7 +1291,7 @@ function howToGet({ measure, target }, titles) {
 
 /** A thing to wear. Press it to put it on. */
 function wearButton(item, changed, note = null) {
-  const shown = { ...item.slot === "top" ? { pack: "none" } : {}, [item.slot]: item.id }, on = api.look()[item.slot] === item.id;
+  const shown = { body: api.look().body, ...item.slot === "top" ? { pack: "none" } : {}, [item.slot]: item.id }, on = api.look()[item.slot] === item.id;
   const button = h("button", { type: "button", class: item.unlocked ? "" : "locked", disabled: !item.unlocked, "aria-pressed": String(on), "data-slot": item.slot, "data-id": item.id, onclick: () => busy(button, null, async () => {
     await api.wear({ ...api.look(), [item.slot]: item.id });
     changed();
@@ -1311,14 +1321,16 @@ async function collectionScreen(current, part = "postcards") {
   }
 
   function outfits() {
-    const mirror = h("div", { class: "mirror" }), list = h("ul", { class: "closet" });
+    const mirror = h("div", { class: "mirror" }), portrait = h("div", { class: "portrait" }), list = h("ul", { class: "closet" });
     let slot = SLOTS[0][0];
     const draw = () => {
       mirror.replaceChildren(walkerPicture(api.look(), "Your walker, seen from behind"));
+      portrait.replaceChildren(face(user.name, api.look()), h("p", {}, "This is your profile picture. Your friends and the people in your home see it, and your outfit."));
       list.replaceChildren(...c.items.filter(i => i.slot === slot).sort((a, b) => b.unlocked - a.unlocked).map(i => h("li", {}, wearButton(i, draw, i.unlocked ? null : howToGet(i, c.titles)))));
     };
     draw();
-    return [h("p", {}, "This is how you walk on the 3D map. Tap something to wear it. You earned ", h("b", { class: "num" }, `${won} of ${extra.length}`), " extras; the rest are waiting on the ready-made routes."), h("div", { class: "dressing" }, mirror,
+    const kind = h("div", { class: "stack tight" }, h("h2", {}, "Your walker"), choices([["woman", "Woman"], ["man", "Man"]], api.look().body, value => busy({}, null, async () => { await api.wear({ ...api.look(), body: value }); draw(); })));
+    return [h("p", {}, "This is how you walk on the 3D map. Tap something to wear it. You earned ", h("b", { class: "num" }, `${won} of ${extra.length}`), " extras; the rest are waiting on the ready-made routes."), kind, h("div", { class: "dressing" }, h("div", { class: "stack self" }, mirror, portrait),
       h("div", { class: "stack" }, choices(SLOTS, slot, s => { slot = s; draw(); }), list))];
   }
 
@@ -1429,12 +1441,12 @@ function postCard(p) {
   cheer.hidden = p.mine;
   const words = h("input", { maxlength: "500", required: true, autocomplete: "off" }), send = h("button", {}, "Send");
   const act = (title, text, action, work) => () => confirmDialog(title, text, action, async () => { await work(); await again(); });
-  const comments = p.comments.map(c => h("li", {}, h("div", {}, h("p", {}, h("b", {}, c.name), " ", h("span", { class: "soft" }, ago(c.created_at))), h("p", {}, c.words)),
+  const comments = p.comments.map(c => h("li", {}, face(c.name, c.look), h("div", {}, h("p", {}, h("b", {}, c.name), " ", h("span", { class: "soft" }, ago(c.created_at))), h("p", {}, c.words)),
     c.removable ? h("button", { type: "button", class: "quiet small", "aria-label": `Delete the comment by ${c.name}`, onclick: act("Delete this comment?", "It disappears for everyone.", "Delete comment", () => api.deleteComment(c.id)) }, "Delete") : null));
   const cards = p.cards.map(c => c.photo && c.story ? h("li", {}, postcard({ ...c, at: p.walk_at, place: p.place })) : h("li", { class: "plain" }, `📮 ${c.name}`));
   const what = p.whole ? `walked ${km(p.belt_km)}${p.minutes ? ` in ${duration(p.minutes)}` : ""}` : `shared ${km(p.belt_km)} of a walk`;
   const card = h("article", { class: "card stack post" },
-    h("div", { class: "row spread byline" }, h("p", {}, h("b", {}, p.name), ` ${what}`, h("br"), h("span", { class: "soft" }, ago(p.created_at))),
+    h("div", { class: "row spread byline" }, face(p.name, p.look), h("p", {}, h("b", {}, p.name), ` ${what}`, h("br"), h("span", { class: "soft" }, ago(p.created_at))),
       p.mine ? h("button", { type: "button", class: "quiet small danger", onclick: act("Delete this post?", "It disappears for everyone, with its comments. Your walk stays in your log.", "Delete post", () => api.deletePost(p.id)) }, "Delete") : null),
     p.note ? h("p", { class: "note" }, p.note) : null,
     h("div", {}, map.canvas, h("h2", { class: "post-place" }, `${p.emoji ? `${p.emoji} ` : ""}${p.place}`), h("p", { class: "soft num" }, `${day(p.walk_at)}, from ${km(p.from_km)} to ${km(p.to_km)} on the route`)),
@@ -1455,7 +1467,7 @@ async function friendsDialog(again) {
     h("div", { class: "row" }, h("b", { class: "num code" }, shown), copy),
     h("form", { class: "stack", onsubmit: e => { e.preventDefault(); busy(add, error, async () => { const name = await api.addFriend(input.value); d.close(); toast(`You and ${name} are friends now.`); again(); }); } },
       h("div", { class: "find" }, h("label", {}, "Your friend's code", input), add), error),
-    friends.length ? h("ul", { class: "comments" }, friends.map(f => h("li", {}, h("b", {}, f.name), h("button", { type: "button", class: "quiet small danger", "aria-label": `Remove ${f.name}`,
+    friends.length ? h("ul", { class: "comments" }, friends.map(f => h("li", {}, h("span", { class: "who" }, face(f.name, f.look), h("b", {}, f.name)), h("button", { type: "button", class: "quiet small danger", "aria-label": `Remove ${f.name}`,
       onclick: () => confirmDialog(`Remove ${f.name}?`, "You no longer see what the other shares, both ways.", "Remove friend", async () => { await api.removeFriend(f.id); d.close(); again(); }) }, "Remove")))) : null,
     h("div", { class: "row" }, h("button", { type: "button", class: "main", onclick: () => d.close() }, "Close"), fresh));
 }

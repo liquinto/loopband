@@ -2,7 +2,7 @@
 // because the map turns in the direction you walk. Nothing is stored but your choice.
 
 export const SLOTS = [["hat", "Hats"], ["top", "Tops"], ["pack", "On your back"], ["legs", "Trousers and shoes"], ["friend", "Walking along"]];
-export const PLAIN = { hat: "none", top: "red", pack: "yellow", legs: "navy", friend: "none" };
+export const PLAIN = { body: "man", hat: "none", top: "red", pack: "yellow", legs: "navy", friend: "none" };
 
 const SKIN = "#e8b48f", HAIR = "#4a3324";
 const rect = (x, y, w, h, fill, more = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${more}/>`;
@@ -13,6 +13,7 @@ const oval = (x, y, rx, ry, fill, more = "") => `<ellipse cx="${x}" cy="${y}" rx
 const DOME = "M11.8 9a8.2 8.2 0 0 1 16.4 0z";
 
 // key: [name, what is measured, target, drawing]. Without a measure it is yours from the start.
+// A hat can have a second drawing for the front, where it must not hide the face.
 // Measures: in:XX is km walked in a country, on:key km on a ready-made route, done:key completing it, km all you walked.
 
 const HATS = {
@@ -30,7 +31,8 @@ const HATS = {
   bobble: ["Bobble hat", "in:IS", 5, path("M11.5 10V8a8.5 8.5 0 0 1 17 0v2z", "#2563b8") + rect(11, 8, 18, 3.8, "#fff", 'rx="1.9"') + line("M13.5 4.5h13", "#fff", 1.5, 'stroke-dasharray="1.5 2.6"') + dot(20, -2.5, 3.2, "#fff")],
   conical: ["Palm-leaf hat", "in:VN", 10, path("M20-7 36 8.5Q20 13 4 8.5z", "#ecd9a0") + line("M12 1.5q8 2 16 0M8 5.5q12 3 24 0", "#c9ad63", 1)],
   turban: ["Desert turban", "in:MA", 10, oval(20, 5, 10, 6.5, "#2f62b5") + line("M11 6.5q8-7 17-4M12 9q8-6 17-3M13 1q6-4 12-1", "#5b8ddb", 1.5) + path("M25 9q4 5 2.5 12l-3.5-1q1-6-2-9z", "#2f62b5")],
-  pharaoh: ["Pharaoh's headdress", "done:cairo", 1, path("M11.5 6a8.5 8.5 0 0 1 17 0l4 15H7.5z", "#f0b722") + line("M9.6 13.5h20.8M8.7 17h22.6M10.7 10h18.6M11.6 6.5h16.8", "#1f4fa3", 1.7)],
+  pharaoh: ["Pharaoh's headdress", "done:cairo", 1, path("M11.5 6a8.5 8.5 0 0 1 17 0l4 15H7.5z", "#f0b722") + line("M9.6 13.5h20.8M8.7 17h22.6M10.7 10h18.6M11.6 6.5h16.8", "#1f4fa3", 1.7),
+    path("M11.5 9a8.5 8.5 0 0 1 17 0l4.5 18h-6l-.5-14.5h-13L13 27H7z", "#f0b722") + line("M9.9 16h3M9.2 19.5h3.6M8.4 23h4.4M27.1 16h3M27.2 19.5h3.6M27.2 23h4.4M12 9.6h16M13.4 5h13.2", "#1f4fa3", 1.6) + dot(20, 9, 1.5, "#d3202f")],
   headband: ["Runner's headband", "done:tokyo", 1, rect(12, 6.5, 16, 3, "#fff") + dot(20, 8, 1.2, "#d3202f") + path("M25 8.5l6.5 3-1.5 2-6-3.5z", "#fff") + path("M25 8.5l4.5 6.5-2 1-4-6z", "#e4e9f2")],
   bush: ["Bush hat", "in:AU", 20, path("M5 8q7-3.5 15-3.5T35 8q-4 3-15 3T5 8z", "#7b5b37") + path("M13 7q0-10 7-10t7 10q-7 2-14 0z", "#97744a") + line("M13.2 5q6.8 2 13.6 0", "#3c2a16", 1.7) + line("M8 9v4M14 10.5v4M26 10.5v4M32 9v4", "#ddd", .6) + [[8, 13.5], [14, 15], [26, 15], [32, 13.5]].map(([x, y]) => rect(x - 1, y, 2, 2.2, "#e2b77d")).join("")],
   crown: ["Crown", "km", 1000, path("M11.5 8.5 10-2l5 4 5-7 5 7 5-4-1.5 10.5q-8.5 2.5-17 0z", "#ffcb2e", 'stroke="#c98f00" stroke-width="1"') + dot(20, 4.5, 1.6, "#d3202f") + dot(14.5, 5, 1.2, "#2563b8") + dot(25.5, 5, 1.2, "#2563b8")],
@@ -115,17 +117,37 @@ const WARDROBE = { hat: HATS, top: TOPS, pack: PACKS, legs: LEGS, friend: FRIEND
 export const ITEMS = Object.entries(WARDROBE).flatMap(([slot, things]) => Object.entries(things).map(([id, [name, measure, target]]) => ({ key: `${slot}:${id}`, slot, id, name, measure, target })));
 
 /** Only things that exist, and the plain ones for the rest. */
-export const outfit = look => Object.fromEntries(Object.keys(PLAIN).map(slot => [slot, Object.hasOwn(WARDROBE[slot], look?.[slot] ?? "") ? look[slot] : PLAIN[slot]]));
+export const outfit = look => ({ body: look?.body === "woman" ? "woman" : "man",
+  ...Object.fromEntries(Object.keys(WARDROBE).map(slot => [slot, Object.hasOwn(WARDROBE[slot], look?.[slot] ?? "") ? String(look[slot]) : PLAIN[slot]])) });
+/** What someone has on, in words. */
+export const wearing = look => { const on = outfit(look); return Object.keys(WARDROBE).filter(slot => on[slot] !== "none").map(slot => WARDROBE[slot][on[slot]][0]); };
 
-/** The walker as SVG. room makes the picture wide enough for hats and company. */
+const LONG_HAIR = path("M12 9q-2.4 7-1.4 12.2 4.4 2.4 9.4 1 5 1.4 9.4-1Q30.4 16 28 9z", HAIR) + line("M16.5 14.5q-.8 3 0 5.5M23.5 14.5q.8 3 0 5.5", "#6b4c38", .9);
+
+/** The walker as SVG, seen from behind. room makes the picture wide enough for hats and company. */
 export function drawWalker(look, room = false) {
-  const on = outfit(look), get = slot => WARDROBE[slot][on[slot]][3], jacket = get("top"), below = get("legs"), friend = get("friend");
-  const leg = (x, two) => `<g class="leg${two}">${line(`M${x} 42v23`, below.bare ? SKIN : below.colour, 6.5)}${line(`M${x - 2.5} 66h5`, below.shoe, 4.5)}</g>`;
-  const arm = (d, x, two) => `<g class="arm${two}">${line(d, jacket.sleeve, 5.5)}${dot(x, 42, 2.8, SKIN)}</g>`;
+  const on = outfit(look), get = slot => WARDROBE[slot][on[slot]][3], jacket = get("top"), below = get("legs"), friend = get("friend"), woman = on.body === "woman";
+  const leg = (x, two) => `<g class="leg${two}">${line(`M${x} 42v23`, below.bare ? SKIN : below.colour, woman ? 5.8 : 6.5)}${line(`M${x - 2.5} 66h5`, below.shoe, 4.5)}</g>`;
+  const arm = (d, x, two) => `<g class="arm${two}">${line(d, jacket.sleeve, woman ? 4.6 : 5.5)}${dot(x, 42, woman ? 2.4 : 2.8, SKIN)}</g>`;
+  const slim = woman ? 'transform="translate(2.8) scale(.86 1)"' : "";  // everything on the upper body, so all tops fit both
   return `<svg viewBox="${room ? `${friend ? -4 : -16} -14 ${friend ? 84 : 72} 88` : "0 0 40 72"}" aria-hidden="true">
-    ${oval(20, 68, 13, 3.4, "#0c2958", 'opacity=".28"')}${leg(16.5, "")}${leg(23.5, " two")}${below.over}
-    ${arm("M10 24 7 40", 6.8, " two")}${arm("M30 24l3 16", 33.2, "")}
-    ${rect(10, 19, 20, 26, jacket.body, 'rx="7"')}${jacket.more}
-    ${dot(20, 10, 7.5, SKIN)}${path("M12.2 10.5a7.8 7.8 0 1 1 15.6 0c0 3-3 4.5-7.8 4.5s-7.8-1.5-7.8-4.5z", HAIR)}${get("pack")}${get("hat")}
+    ${oval(20, 68, 13, 3.4, "#0c2958", 'opacity=".28"')}${leg(woman ? 17 : 16.5, "")}${leg(woman ? 23 : 23.5, " two")}${below.over}
+    <g ${slim}>${arm("M10 24 7 40", 6.8, " two")}${arm("M30 24l3 16", 33.2, "")}
+    ${rect(10, 19, 20, 26, jacket.body, 'rx="7"')}${jacket.more}</g>
+    ${dot(20, 10, 7.5, SKIN)}${path("M12.2 10.5a7.8 7.8 0 1 1 15.6 0c0 3-3 4.5-7.8 4.5s-7.8-1.5-7.8-4.5z", HAIR)}${woman ? LONG_HAIR : ""}${get("pack")}${get("hat")}
     ${friend ? `<g class="friend">${oval(56, 68, 11, 2.8, "#0c2958", 'opacity=".22"')}<text x="56" y="66" font-size="27" text-anchor="middle">${friend}</text></g>` : ""}</svg>`;
+}
+
+const TALL = ["helmet", "bearskin", "sombrero", "cowboy", "conical", "ranger", "bush"];  // hats that need more room in the picture
+/** The same person from the front, as a round profile picture. */
+export function drawFace(look) {
+  const on = outfit(look), jacket = WARDROBE.top[on.top][3], [, , , behind, front = behind] = WARDROBE.hat[on.hat], friend = WARDROBE.friend[on.friend][3], woman = on.body === "woman";
+  const ink = "#33241c", eye = x => dot(x, 13.6, 1.15, ink) + (woman ? line(`M${x - 1.5} 10.9q1.5-1 3 0`, HAIR, .7) : line(`M${x - 1.4} 11.2h2.8`, HAIR, .9));
+  return `<svg viewBox="${TALL.includes(on.hat) ? "-4.5 -15 49 49" : on.hat === "none" ? "3 -3 34 34" : "0 -9.5 40 40"}" aria-hidden="true">${rect(-5, -15, 50, 50, "#bfe3ff")}
+    ${woman ? path("M11 9q-3.4 11-1.6 19.5 10.6 3 21.2 0Q32.4 20 29 9 26 1 20 1T11 9z", HAIR) : ""}
+    <g transform="translate(-2 3) scale(1.1 1)">${line("M11 25 7 42", jacket.sleeve, 6)}${line("M29 25l4 17", jacket.sleeve, 6)}${rect(10, 20, 20, 26, jacket.body, 'rx="7"')}${jacket.more}</g>
+    ${rect(17, 18, 6, 7, "#d99f79", 'rx="3"')}${dot(12.2, 13.5, 1.7, SKIN)}${dot(27.8, 13.5, 1.7, SKIN)}${oval(20, 12.5, 7.9, 9, SKIN)}
+    ${woman ? path("M11.6 12.5Q11 2.4 20 2.4t8.4 10.1q-1.6-5-6-6.7Q17.6 10.6 11.6 12.5z", HAIR) : path("M12 11.6Q10.8 2.6 20 2.6t8 9q-1.2-4.2-3.2-4.8-4.8 1.4-9.4.2Q13 8 12 11.6z", HAIR)}
+    ${eye(17)}${eye(23)}${line("M17.4 17.3q2.6 2 5.2 0", woman ? "#b8434a" : "#9a5a45", 1.1)}
+    <g transform="translate(0 -4)">${front}</g>${friend ? `<text x="30" y="28" font-size="10" text-anchor="middle">${friend}</text>` : ""}</svg>`;
 }

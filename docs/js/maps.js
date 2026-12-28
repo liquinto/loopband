@@ -1,6 +1,7 @@
 // The two ways to see a route: a flat map (Leaflet) and a 3D map (MapLibre).
 // Both views offer the same functions, so the route screen doesn't care which one it has.
 import { Air, air, paint, treeColours } from "./sky.js";
+import { drawFace, drawWalker } from "./wardrobe.js";
 
 const STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const WEATHER = 'Weather by <a href="https://open-meteo.com/">Open-Meteo</a>';
@@ -27,14 +28,18 @@ export function heading(points, at) {
   return (Math.atan2(x, y) / rad + 360) % 360;
 }
 
-const labels = list => {  // walkers at the same spot get their names stacked
+/** The others, as walkers on the 3D map (tall) or as faces. At the same spot they stand side by side, with their names stacked. */
+const labels = (list, tall = false) => {
   let previous = null, stacked = 0;
   return [...list].sort((a, b) => a.at_km - b.at_km).map(m => {
     stacked = previous !== null && m.at_km - previous < 0.05 ? stacked + 1 : 0;
     previous = m.at_km;
     const el = document.createElement("div"), flag = document.createElement("b");
+    el.className = tall ? `person${m.walking ? " walking" : ""}` : "face";
+    el.innerHTML = tall ? drawWalker(m.look) : drawFace(m.look);
     flag.textContent = m.name;
-    flag.style.bottom = `${10 + stacked * 30}px`;
+    flag.style.bottom = `calc(100% + ${4 + stacked * 30}px)`;
+    el.style.left = `${(stacked + 1) * 30}px`;  // beside you, not on top of you
     el.append(flag);
     return [m, el];
   });
@@ -122,7 +127,7 @@ export function flatView(box, points, { dragged, open }) {
     },
     mates(list) {
       mates.forEach(p => p.remove());
-      mates = labels(list).map(([m, el]) => L.marker(pointAt(points, m.at_km)[0], { icon: L.divIcon({ className: "mate", html: el, iconSize: [16, 16] }), interactive: false, keyboard: false, zIndexOffset: 900 }).addTo(map));
+      mates = labels(list).map(([m, el]) => L.marker(pointAt(points, m.at_km)[0], { icon: L.divIcon({ className: "mate", html: el, iconSize: [36, 36] }), interactive: false, keyboard: false, zIndexOffset: 900 }).addTo(map));
     },
     places(list) { spots = list; pins(); },
     look(look) {
@@ -408,15 +413,16 @@ export async function walkView(box, points, { dragged, open, failed, slow, perso
       stopped = setTimeout(() => figure.classList.remove("walking"), takes + 1500);
       if (!frame) { before = now; frame = requestAnimationFrame(animate); }
     },
-    follow(on) { following = on; busy = false; planted = null; figure.classList.toggle("far", !on); camera(); drawPins(true); },
+    follow(on) { following = on; busy = false; planted = null; figure.classList.toggle("far", !on); for (const m of mates) m.getElement().firstChild.classList.toggle("far", !on); camera(); drawPins(true); },
     mates(list) {
       mates.forEach(m => m.remove());
-      mates = labels(list).map(([m, inner]) => {
+      mates = labels(list, true).map(([m, inner]) => {
         const hold = document.createElement("div");
         hold.className = "mate";
         hold.style.zIndex = 2;
         hold.append(inner);
-        return new Marker({ element: hold }).setLngLat(place(m.at_km)).addTo(map);
+        if (!following) inner.classList.add("far");
+        return new Marker({ element: hold, anchor: "bottom", offset: [0, 5] }).setLngLat(place(m.at_km)).addTo(map);
       });
     },
     places(list) { spots = list; drawPins(true); },
