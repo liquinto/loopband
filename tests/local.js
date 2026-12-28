@@ -44,6 +44,17 @@ export async function start(pgurl, postgrest) {
       users.set(id, { id, email, password });
       return send(200, { ok: true });
     }
+    if (url.pathname === "/functions/v1/reset") {  // like supabase/functions/reset
+      const { email, code, password } = json();
+      const psql = spawn("psql", [pgurl, "-qtA", "-v", `email=${email}`, "-v", `code=${code}`], { stdio: ["pipe", "pipe", "inherit"] });
+      psql.stdin.end("select public.recovery_owner(:'email', :'code') as who \\gset\nselect public.finish_recovery(nullif(:'who', '')::uuid);\n\\echo :who\n");
+      let who = "";
+      for await (const part of psql.stdout) who += part;
+      const user = users.get(who.trim());
+      if (!user) return send(400, { error: "That e-mail address and recovery code don't match." });
+      user.password = password;
+      return send(200, { ok: true });
+    }
     if (url.pathname === "/auth/v1/token") {
       const b = json(), u = b.refresh_token ? users.get(b.refresh_token) : [...users.values()].find(v => v.email === b.email && v.password === b.password);
       return u ? send(200, session(u)) : send(400, { code: "invalid_credentials", error_code: "invalid_credentials", msg: "Invalid login credentials" });

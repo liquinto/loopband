@@ -315,3 +315,10 @@ dialog::backdrop { background: rgb(12 30 60 / .55); }
 }
 #toast:empty { display: none; }
 .code { font-size: 1.3rem; letter-spacing: .06em; }
+.ghost svg { opacity: .55; filter: grayscale(1) brightness(1.25) drop-shadow(0 0 3px #fff); }
+.walker.ghost span { background: #7d8ca0; box-shadow: 0 0 0 2px #7d8ca0; opacity: .75; }
+.gap-line { font-weight: 700; }
+.race { display: grid; gap: .5rem; border-top: 1px solid var(--line); padding-top: .9rem; }
+.race li { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; }
+.race li .track { grid-column: 1 / -1; height: 10px; margin-top: 2px; }
+.year-picture { display: block; width: 100%; max-width: 34rem; height: auto; aspect-ratio: 4 / 5; background: var(--pale); }

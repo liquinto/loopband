@@ -29,13 +29,16 @@ export const ALL = [
   ["frost", "🦌", "Red nose", "Walk while it freezes on your route", "frost", 1],
   ["early", "🐓", "Early bird", "Finish a walk before 7:00", "early", 1],
   ["late", "🦉", "Night walker", "Finish a walk after 22:00", "late", 1],
+  ["week", "🏆", "Champion of the week", "Walk the most of everyone in your home in a week", "weeks", 1],
+  ["race", "🥇", "First!", "Win a race in your home", "races", 1],
 ];
 
 const dayNumber = date => Math.round(Date.parse(`${date}T00:00Z`) / 864e5);
 
 /** walks: oldest first, with at, belt_km, weather, headwind, arrived, route_total and
- *  new_cards (postcards collected on that walk). at is the walker's local time. */
-export function replay(walks) {
+ *  new_cards (postcards collected on that walk). at is the walker's local time.
+ *  wins: when you won a week or a race, as {weeks: [time], races: [time]}. */
+export function replay(walks, wins = {}) {
   const s = Object.fromEntries(ALL.map(a => [a[4], 0])), earned = {};
   let lastDay = null, run = 0;
   for (const w of walks) {
@@ -65,6 +68,11 @@ export function replay(walks) {
     for (const [key, , , , measure, target] of ALL) {
       if (!(key in earned) && s[measure] >= target - 1e-9) earned[key] = w.at;
     }
+  }
+  for (const [measure, key] of [["weeks", "week"], ["races", "race"]]) {
+    const won = [...wins[measure] ?? []].sort();
+    s[measure] = won.length;
+    if (won.length) earned[key] = won[0];
   }
   return ALL.map(([key, icon, title, how, measure, target]) => ({
     key, icon, title, how, earned_at: earned[key] ?? null, value: Math.round(Math.min(s[measure], target) * 10) / 10, target }));

@@ -1,7 +1,9 @@
 import * as api from "./api.js";
+import * as past from "./ghost.js";
 import { can3d, drawRoute, flatView, heading, icon, makeMap, offset, pointAt, walkView } from "./maps.js";
 import { clockText, scene } from "./sky.js";
 import { hasBluetooth, Treadmill } from "./treadmill.js";
+import { picture } from "./year.js";
 
 const main = document.querySelector("#main");
 const top_ = document.querySelector("#top");
@@ -104,10 +106,10 @@ const live = {
 // ---------- the walk that the treadmill counts ----------
 
 // Kept while you look at other screens, and on this device in case the page closes.
-let belt = null;  // {route, id, treadmill}
+let belt = null;  // {route, id, treadmill, trace}
 const beltKey = () => `belt:${user.id}`;
 const storedBelt = () => { try { return JSON.parse(localStorage.getItem(beltKey())); } catch { return null; } };
-const keepBelt = () => localStorage.setItem(beltKey(), JSON.stringify({ route: belt.route, id: belt.id, counter: belt.treadmill.counter }));
+const keepBelt = () => localStorage.setItem(beltKey(), JSON.stringify({ route: belt.route, id: belt.id, trace: belt.trace, counter: belt.treadmill.counter }));
 function letGo() {
   belt?.treadmill.end();
   belt = null;
@@ -118,7 +120,7 @@ function pickUpBelt(route) {
   if (belt) return belt.route === route;
   const old = storedBelt();
   if (old?.route !== route) return false;
-  belt = { route, id: old.id, treadmill: new Treadmill() };
+  belt = { route, id: old.id, trace: old.trace ?? [], treadmill: new Treadmill() };
   belt.treadmill.begin(old.counter);
   return true;
 }
@@ -147,35 +149,61 @@ document.addEventListener("visibilitychange", () => { if (wantAwake && document.
 
 // ---------- screens ----------
 
+const MODES = {
+  login: { title: "Log in", password: "Password" },
+  join: { title: "Create account", password: "Password" },
+  recover: { title: "Choose a new password", password: "New password", action: "Save and log in" },
+};
+
 function loginScreen() {
-  let joining = false;
+  let mode = "login";
   const error = errorLine();
   const name = h("input", { name: "name", autocomplete: "given-name", autocapitalize: "words", maxlength: "40" });
   const email = h("input", { name: "email", type: "email", required: true, autocomplete: "username" });
-  const password = h("input", { name: "password", type: "password", required: true, autocomplete: "current-password" });
-  const nameLabel = h("label", { hidden: true }, "Your first name", name), hint = h("p", { class: "soft", hidden: true }, "At least 8 characters. Pick one you don't use elsewhere.");
-  const submit = h("button", { class: "main" }, "Log in");
-  const swap = h("button", { type: "button", class: "quiet" }, "New here? Create an account");
-  const title = h("h1", {}, "Log in");
-  swap.addEventListener("click", () => {
-    joining = !joining;
-    title.textContent = submit.textContent = joining ? "Create account" : "Log in";
-    swap.textContent = joining ? "Already have an account? Log in" : "New here? Create an account";
-    password.autocomplete = joining ? "new-password" : "current-password";
-    nameLabel.hidden = hint.hidden = !joining;
-    name.required = joining;
-    if (joining) password.minLength = 8; else password.removeAttribute("minlength");
+  const code = h("input", { name: "code", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxlength: "40", placeholder: "ABCD-1234-EF56-7890" });
+  const password = h("input", { name: "password", type: "password", required: true });
+  const nameLabel = h("label", {}, "Your first name", name), codeLabel = h("label", {}, "Recovery code", code), passwordName = h("span");
+  const hint = h("p", { class: "soft" }, "At least 8 characters. Pick one you don't use elsewhere.");
+  const help = h("p", { class: "soft" }, "You got this code when you made your account, or later under Account. Without it, only the person who set up this LoopBand can give you a new password.");
+  const submit = h("button", { class: "main" }), title = h("h1");
+  const other = (next, text) => h("button", { type: "button", class: "quiet", "data-hide": next, onclick: () => show(next) }, text);
+  const swaps = [other("recover", "Forgot your password?"), other("join", "New here? Create an account"), other("login", "Back to log in")];
+  const show = next => {
+    mode = next;
+    const { title: heading, action = heading, password: label } = MODES[mode], fresh = mode !== "login";
+    title.textContent = heading;
+    submit.textContent = action;
+    passwordName.textContent = label;
+    password.autocomplete = fresh ? "new-password" : "current-password";
+    if (fresh) password.minLength = 8; else password.removeAttribute("minlength");
+    nameLabel.hidden = !(name.required = mode === "join");
+    codeLabel.hidden = help.hidden = !(code.required = mode === "recover");
+    hint.hidden = !fresh;
+    swaps.forEach(b => { b.hidden = b.dataset.hide === mode || (mode === "join" && b.dataset.hide === "recover"); });
     error.textContent = "";
-  });
+  };
   const form = h("form", { class: "stack", onsubmit: e => {
     e.preventDefault();
     busy(submit, error, async () => {
-      user = joining ? await api.signUp(name.value, email.value, password.value) : await api.logIn(email.value, password.value);
+      user = mode === "join" ? await api.signUp(name.value, email.value, password.value)
+        : mode === "recover" ? await api.recover(email.value, code.value, password.value) : await api.logIn(email.value, password.value);
+      if (mode !== "login") await recoveryDialog(mode === "join" ? "Welcome to LoopBand" : "Your password is changed").catch(e => toast(e.message));  // the dashboard offers it again
       go();
     });
-  } }, title, nameLabel, h("label", {}, "E-mail address", email), h("label", {}, "Password", password), hint, error, submit, swap);
+  } }, title, nameLabel, h("label", {}, "E-mail address", email), codeLabel, h("label", {}, passwordName, password), hint, help, error, submit, h("div", { class: "stack tight" }, swaps));
+  show("login");
   main.replaceChildren(h("div", { class: "page login stack" },
     h("div", { class: "sign" }, h("div", {}, h("strong", {}, "LoopBand"), h("small", {}, "Walk somewhere on your treadmill"))), form));
+}
+
+/** Makes a recovery code and shows it, this once. */
+async function recoveryDialog(title, done = () => {}) {
+  const code = await api.newRecoveryCode();
+  const copy = h("button", { type: "button", onclick: () => busy(copy, null, async () => { await navigator.clipboard.writeText(code); toast("Copied."); }) }, "Copy code");
+  const d = openDialog(h("h2", {}, title), h("p", {}, "This is your recovery code. If you forget your password, you need it to choose a new one."),
+    h("p", { class: "num code" }, code), h("p", {}, "Save it somewhere safe, for example in your notes. LoopBand can't show it again, but you can make a new one under Account."),
+    h("div", { class: "row" }, h("button", { type: "button", class: "main", onclick: () => d.close() }, "I saved it"), copy));
+  d.addEventListener("close", done);
 }
 
 const isLoop = r => r.start_name === r.end_name;
@@ -266,27 +294,60 @@ function goal(d) {
     h("button", { type: "button", class: "small", onclick: change }, "Change goal"));
 }
 
+/** Who leads this week, and the races at home. */
+function challenges(d) {
+  if (d.people.length < 2) {
+    return h("section", { class: "card stack tight" }, h("h2", {}, "Challenges"), h("p", {}, "Walk against someone in your home: who walks the most this week, or who gets somewhere first. ", h("a", { href: "#/account" }, "Invite someone"), " with your home's code."));
+  }
+  const { weeks, races } = d.challenges, names = list => list.map(p => p.me ? "you" : p.name).join(" and ");
+  const [first, second] = d.people, lead = first.week_km - second.week_km, left = d.days_left === 1 ? "Today is the last day." : `${d.days_left} days left.`;
+  const standing = !first.week_km ? "Nobody walked yet this week." : lead < 0.005 ? `It's a tie at the top. ${left}`
+    : `${first.me ? "You lead" : `${first.name} leads`} this week by ${km(lead)}. ${left}`;
+  const trophies = p => weeks.filter(w => w.me === p.me && w.name === p.name).length;
+  const over = r => r.people[0]?.finished_at, goalOf = r => r.place ? `First to ${r.place}` : `First to walk ${km(r.target_km)}`;
+  const race = r => {
+    const stop = h("button", { type: "button", class: "quiet danger small", onclick: () => confirmDialog("Stop this race?", "It disappears for everyone in your home. Nobody loses any kilometres.", "Stop race", async () => { await api.cancelRace(r.id); go(); }) }, "Stop race");
+    const winner = r.people.filter(p => p.finished_at && p.finished_at === over(r));
+    return h("div", { class: "race" }, h("div", { class: "row spread" }, h("h3", {}, goalOf(r)), over(r) ? null : stop),
+      over(r) ? h("p", {}, `🥇 ${winner.some(p => p.me) ? "You" : winner[0].name} won on ${day(over(r))}.`)
+        : h("ul", { class: "stack tight" }, r.people.map(p => h("li", {}, p.me ? h("b", {}, p.name) : h("span", {}, p.name), h("span", { class: "num" }, `${km(Math.min(p.km, r.target_km))} of ${km(r.target_km)}`), track(p.km / r.target_km)))));
+  };
+  const begin = () => {
+    const input = h("input", { inputmode: "decimal", required: true, value: "10", autocomplete: "off" }), error = errorLine(), save = h("button", { class: "main" }, "Start race");
+    const box = openDialog(h("h2", {}, "Start a race"), h("p", {}, "Everyone in your home takes part. Kilometres count from now, on any route."),
+      h("form", { class: "stack", onsubmit: e => { e.preventDefault(); busy(save, error, async () => { await api.startRace(Number(input.value.trim().replace(",", "."))); box.close(); go(); }); } },
+        h("label", {}, "First to walk (km)", input), error, h("div", { class: "row" }, save, h("button", { type: "button", class: "quiet", onclick: () => box.close() }, "Cancel"))),
+      h("p", { class: "soft" }, "To race to the next town, walk a route together and start the race on that route's page."));
+  };
+  return h("section", { class: "card stack" }, h("div", { class: "row spread" }, h("h2", {}, "Challenges at home"), h("button", { type: "button", class: "small", onclick: begin }, "Start a race")),
+    h("p", {}, h("b", {}, standing), d.last_week.length ? ` Last week's winner: ${names(d.last_week)}, with ${km(d.last_week[0].km)}. 🏆` : ""),
+    h("table", {}, h("thead", {}, h("tr", {}, ["Name", "This week", "In total", "Weeks won"].map(t => h("th", { scope: "col" }, t)))),
+      h("tbody", {}, d.people.map(p => h("tr", { class: p.me ? "me" : "" }, h("th", { scope: "row" }, p.name),
+        h("td", { class: "num" }, km(p.week_km)), h("td", { class: "num" }, km(p.total_km)), h("td", { class: "num" }, String(trophies(p))))))),
+    races.filter(r => !over(r)).map(race), races.filter(over).slice(0, 2).map(race));
+}
+
 async function dashboardScreen(current) {
   const d = await api.dashboard();
   if (!current()) return;
+  const safe = h("button", { type: "button", onclick: () => busy(safe, null, () => recoveryDialog("Your recovery code", go)) }, "Show my code");
   const more = d.week_km - d.last_week_km;
   const compare = !d.last_week_km ? "" : Math.abs(more) < 0.05 ? "The same as all of last week." : more > 0 ? `${km(more)} more than all of last week.` : `${km(-more)} to go to match last week.`;
   main.replaceChildren(h("div", { class: "page wide stack" },
     h("h1", { class: "hidden" }, "Dashboard"),
+    d.safe ? null : h("section", { class: "card row spread" }, h("div", {}, h("h2", {}, "Get a recovery code"), h("p", {}, "With this code you can choose a new password if you ever forget yours.")), safe),
     h("section", { class: "card hero" },
       h("div", {}, h("p", {}, `${user.name}, this week you walked`), h("p", { class: "big num" }, fmt(d.week_km, d.week_km < 100 ? 1 : 0), h("small", {}, " km")), compare && !d.goal_km ? h("p", { class: "soft" }, compare) : null, goal(d)),
       h("dl", { class: "totals" }, stat("This month", km(d.month_km)), stat("In total", km(d.total_km)),
         stat("Time walked", duration(d.minutes)), stat("Streak", `${d.streak} ${d.streak === 1 ? "day" : "days"}`, d.best_streak > d.streak ? `best ${d.best_streak}` : null))),
     d.route ? h("section", { class: "stack tight" }, h("h2", {}, "Keep walking"), h("ul", {}, routeSign(d.route)))
       : h("section", { class: "empty" }, h("h2", {}, "Where do you want to walk to?"), h("p", {}, "Pick a ready-made route, or plan your own."), h("a", { class: "button main", href: "#/routes" }, "Choose a route")),
+    d.review ? h("section", { class: "card row spread" }, h("div", {}, h("h2", {}, `Your ${d.review} in a picture`), h("p", {}, "Your kilometres, your favourite places and a map of everywhere you walked.")), h("a", { class: "button", href: `#/year/${d.review}` }, "See your year")) : null,
+    challenges(d),
     h("div", { class: "side" }, walkChart(d),
       h("section", { class: "card stack" }, h("div", { class: "row spread" }, h("h2", {}, "Achievements"), h("a", { href: "#/collection" }, `${d.earned_count} of ${d.achievement_count}`)),
         d.earned.length ? h("ul", { class: "recent" }, d.earned.map(a => h("li", {}, h("span", { class: "medal", "aria-hidden": "true" }, a.icon), h("div", {}, h("b", {}, a.title), h("p", { class: "soft" }, a.how)))))
-          : h("p", { class: "soft" }, "Your first walk earns the first one."))),
-    d.people.length > 1 ? h("section", { class: "card stack" }, h("h2", {}, "Everyone in your home"),
-      h("table", {}, h("thead", {}, h("tr", {}, ["Name", "This week", "In total", "Routes done"].map(t => h("th", { scope: "col" }, t)))),
-        h("tbody", {}, d.people.map(p => h("tr", { class: p.me ? "me" : "" }, h("th", { scope: "row" }, p.name),
-          h("td", { class: "num" }, km(p.week_km)), h("td", { class: "num" }, km(p.total_km)), h("td", { class: "num" }, String(p.completed))))))) : null));
+          : h("p", { class: "soft" }, "Your first walk earns the first one.")))));
 }
 
 // ---------- routes ----------
@@ -467,7 +528,7 @@ function saveWalkDialog(route, source, start, done) {
       busy(save, error, async () => {
         const [walked, time] = [read(distance), read(minutes)];
         if (Number.isNaN(walked) || Number.isNaN(time)) throw new Error("Use only numbers, for example 3.5.");
-        const r = await api.saveWalk(route.id, { client_id: id, km: walked, minutes: time, source });
+        const r = await api.saveWalk(route.id, { client_id: id, km: walked, minutes: time, source, trace: past.finish(start.trace, start.ms / 1000, start.km, walked) });
         d.close();
         done(r);
       });
@@ -525,6 +586,7 @@ function resultDialog(route, r) {
     r.postcards.length ? h("div", { class: "stack" }, h("h3", {}, r.postcards.length === 1 ? "You got a postcard" : `You got ${r.postcards.length} postcards`), r.postcards.map(postcard)) : null,
     passed.length > r.postcards.length ? h("p", {}, `On the way you passed ${passed.join(", ")}.`) : null,
     seen,
+    r.races.map(q => h("p", {}, h("b", {}, `🥇 You won the race${q.place ? ` to ${q.place}` : ` over ${km(q.target_km)}`}!`))),
     r.earned.length ? h("ul", { class: "badges" }, r.earned.map(a => h("li", {}, h("span", { class: "medal", "aria-hidden": "true" }, a.icon), h("div", {}, h("h3", {}, a.title), h("p", {}, a.how))))) : null,
     h("button", { type: "button", class: "main", onclick: () => d.close() }, "Close"));
 }
@@ -599,9 +661,21 @@ async function routeScreen(current, id) {
     const companions = await api.companions(id);
     if (current()) drawMates(companions);
   };
+  const racing = h("div", { class: "stack tight" });
+  /** The race to the next stop that nobody has passed yet. */
+  const drawRace = async () => {
+    const [{ races }, companions] = await Promise.all([api.getChallenges(), api.companions(id)]);
+    if (!current() || route.completed_at || !companions.length) return;
+    const first = Math.max(route.at_km, ...companions.map(m => m.at_km));
+    const [place, at] = route.stops.find(([, at]) => at > first + 0.05) ?? [route.end_name, route.total_km];
+    if (first >= route.total_km - 0.05) return;
+    const open = races.find(q => q.place && !q.people[0]?.finished_at && route.stops.concat([[route.end_name, route.total_km]]).some(([name, at]) => name === q.place && Math.abs(at - q.target_km) < 0.001));
+    const begin = h("button", { type: "button", onclick: () => busy(begin, null, async () => { await api.raceTo(id, place, at); await drawRace(); }) }, `Race to ${place}`);
+    racing.replaceChildren(open ? h("p", {}, h("b", {}, `🏁 Race to ${open.place}: `), "the first one there wins.") : h("div", {}, begin));
+  };
   const together = on => async () => { await api.setTogether(route, on); go(); };
   const share = h("button", { type: "button", onclick: () => busy(share, null, together(true)) }, "Walk together");
-  const groupBox = route.together ? h("section", { class: "stack tight" }, h("h2", {}, "Walking together"), mates,
+  const groupBox = route.together ? h("section", { class: "stack tight" }, h("h2", {}, "Walking together"), mates, racing,
       h("div", {}, h("button", { type: "button", class: "quiet", onclick: () => confirmDialog("Stop walking together?", "You keep your route and your place on it. The others no longer see you, and you no longer see them.", "Stop walking together", together(false)) }, "Stop walking together")))
     : route.completed_at ? null : h("section", { class: "stack tight" }, h("h2", {}, "Walk together"),
       h("p", { class: "soft" }, "The others in your home can join this route. Everyone walks their own kilometres, and you see each other on the map."), h("div", {}, share));
@@ -647,10 +721,38 @@ async function routeScreen(current, id) {
     map.show(myKm);
     map.mates(others);
     map.places(places);
+    if (ghostAt !== null) map.ghost(ghostAt);
     map.follow(following);
     setLook();
     label();
   }
+
+  // ---------- the ghost: you, on your previous walk ----------
+
+  let earlier = null, ghostAt = null;
+  const gapLine = h("p", { class: "gap-line num", hidden: true });
+  const ghostSwitch = h("button", { type: "button", class: "quiet", hidden: true, onclick: () => {
+    localStorage.setItem("ghost", localStorage.getItem("ghost") === "off" ? "on" : "off");
+    haunt(...lastStep);
+  } });
+  let lastStep = [0, 0];
+  /** Move the ghost along to where you were after this many seconds. km is what you walked now. */
+  const haunt = (seconds, walked) => {
+    lastStep = [seconds, walked];
+    const on = earlier && localStorage.getItem("ghost") !== "off";
+    ghostSwitch.hidden = !earlier;
+    ghostSwitch.textContent = on ? "Hide my ghost" : "Show my ghost";
+    gapLine.hidden = !on || seconds < 5;
+    ghostAt = on ? Math.min(route.total_km, route.at_km + earlier.at(seconds) * (conditions?.factor ?? 1)) : null;
+    map?.ghost(ghostAt);
+    if (!on) return;
+    const gap = walked - earlier.at(seconds), far = Math.abs(gap) < 0.995 ? `${Math.round(Math.abs(gap) * 1000)} m` : km(Math.abs(gap));
+    gapLine.textContent = seconds > earlier.seconds ? `Last time you stopped at ${km(earlier.km)}`
+      : Math.abs(gap) < 0.005 ? "Side by side with your last walk" : `${far} ${gap > 0 ? "ahead of" : "behind"} your last walk`;
+  };
+  const wakeGhost = () => {
+    if (!earlier) api.lastPace().then(w => { if (w && current()) earlier = past.follow(w); }).catch(() => {});  // the next second shows it
+  };
 
   // ---------- what is around you ----------
 
@@ -841,6 +943,8 @@ async function routeScreen(current, id) {
     clearInterval(ticking);
     awake(false);
     quiet();
+    ghostAt = null;
+    map?.ghost(null);
     show(route.at_km);
     follow(false);
     split.classList.remove("moving");
@@ -852,7 +956,7 @@ async function routeScreen(current, id) {
         const elsewhere = belt && belt.route !== id ? belt.route : storedBelt()?.route;
         if (elsewhere && elsewhere !== id) return confirmDialog("You're still walking another route", "Finish or discard that walk first.", "Go to that walk", () => { location.hash = `#/route/${elsewhere}`; });
         if (!hasBluetooth()) return bluetoothDialog(bySpeed);
-        belt = { route: id, id: newId(), treadmill: new Treadmill() };
+        belt = { route: id, id: newId(), trace: [], treadmill: new Treadmill() };
         belt.treadmill.begin();
         belt.treadmill.choose().catch(notChosen);
         withTreadmill();
@@ -862,6 +966,7 @@ async function routeScreen(current, id) {
 
   const closeUp = () => {
     awake(true);
+    wakeGhost();
     split.classList.add("moving");
     split.append(action);
     tour(true);
@@ -881,7 +986,7 @@ async function routeScreen(current, id) {
     const moving = () => ["starting", "running"].includes(last?.belt?.state);
     const finish = h("button", { type: "button", class: "main", disabled: true, onclick: () => busy(finish, problem, async () => {
       if (moving()) await press("stop");
-      saveWalkDialog(route, "treadmill", { id: last.client_id, km: last.km, ms: last.seconds * 1000 }, r => { letGo(); saved(r); });
+      saveWalkDialog(route, "treadmill", { id: last.client_id, km: last.km, ms: last.seconds * 1000, trace: belt.trace }, r => { letGo(); saved(r); });
     }) }, "Finish");
     const startBelt = h("button", { type: "button", class: "main", onclick: () => confirmDialog("Start the belt?",
       "Put on the safety key and stand beside the belt, not on it. The treadmill counts down and then starts slowly.", "Start belt", () => press("start")) }, "Start belt");
@@ -916,7 +1021,7 @@ async function routeScreen(current, id) {
       unsupported: "LoopBand doesn't understand this treadmill. Set the speed yourself instead.",
     };
     const byHand = h("button", { type: "button", class: "quiet", onclick: () => {
-      const instead = async () => { const { km, seconds } = last ?? { km: 0, seconds: 0 }; stop(); live.set(id, { ...live.start(), km, ms: seconds * 1000 }); walking(); };
+      const instead = async () => { const { km, seconds } = last ?? { km: 0, seconds: 0 }, { trace } = belt; stop(); live.set(id, { ...live.start(), km, ms: seconds * 1000, trace }); walking(); };
       busy(byHand, null, instead);
     } }, "Set the speed myself instead");
 
@@ -926,6 +1031,7 @@ async function routeScreen(current, id) {
     function read() {
       if (!current() || !action.contains(finish) || belt?.route !== id) return;
       last = { ...belt.treadmill.reading(), client_id: belt.id };
+      past.note(belt.trace, last.seconds, last.km);
       keepBelt();
       distance.textContent = fmt(last.km, 2);
       time.textContent = clock(Math.floor(last.seconds));
@@ -946,11 +1052,12 @@ async function routeScreen(current, id) {
       choose.hidden = !["choose", "unsupported"].includes(last.status);
       finish.disabled = last.km < 0.01;
       show(Math.min(route.total_km, route.at_km + last.km * (conditions?.factor ?? 1)));
+      haunt(last.seconds, last.km);
       tellOthers();
     }
     action.replaceChildren(h("section", { class: "live", "aria-label": "Walk in progress" },
-      h("div", { class: "figures" }, h("p", { class: "big num" }, distance, h("small", {}, " km")), time), paceBox, h("div", { class: "go" }, choose, startBelt, stopBelt, finish),
-      h("div", { class: "notes" }, state, problem, byHand, discard)));
+      h("div", { class: "figures" }, h("p", { class: "big num" }, distance, h("small", {}, " km")), time, gapLine), paceBox, h("div", { class: "go" }, choose, startBelt, stopBelt, finish),
+      h("div", { class: "notes" }, state, problem, byHand, ghostSwitch, discard)));
     startBelt.hidden = stopBelt.hidden = paceBox.hidden = true;
     distance.textContent = fmt(0, 2);
     state.textContent = messages.choose;
@@ -977,10 +1084,12 @@ async function routeScreen(current, id) {
       speed.textContent = `${fmt(w.speed)} km/h`;
       pause.textContent = w.since ? "Pause" : "Continue";
       show(Math.min(route.total_km, route.at_km + n.km * (conditions?.factor ?? 1)));
+      haunt(n.ms / 1000, n.km);
+      if (past.note(w.trace ??= [], n.ms / 1000, n.km)) live.set(id, w);
       if (w.since) tellOthers();
     }
     action.replaceChildren(h("section", { class: "live", "aria-label": "Walk in progress" },
-      h("div", { class: "figures" }, h("p", { class: "big num" }, distance, h("small", {}, " km")), time),
+      h("div", { class: "figures" }, h("p", { class: "big num" }, distance, h("small", {}, " km")), time, gapLine),
       h("div", { class: "pace" },
         h("div", { class: "speed" },
           h("button", { type: "button", "aria-label": "Slower", onclick: () => faster(-0.1) }, "−"), speed,
@@ -991,7 +1100,7 @@ async function routeScreen(current, id) {
           update({ running: false });
           saveWalkDialog(route, "live", w, r => { live.clear(id); saved(r); });
         } }, "Finish")),
-      h("div", { class: "notes" }, h("p", { class: "soft" }, "Keep this speed the same as your treadmill's."), h("button", { type: "button", class: "quiet danger", onclick: () =>
+      h("div", { class: "notes" }, h("p", { class: "soft" }, "Keep this speed the same as your treadmill's."), ghostSwitch, h("button", { type: "button", class: "quiet danger", onclick: () =>
         confirmDialog("Discard this walk?", "The distance of this walk won't be saved.", "Discard walk", async () => { live.clear(id); idle(); }) }, "Discard"))));
     draw();
     clearInterval(ticking);
@@ -1047,6 +1156,7 @@ async function routeScreen(current, id) {
   cleanup.push(() => { clearInterval(ticking); awake(false); });
   if (route.together) {
     lookForMates().catch(() => {});
+    drawRace().catch(() => {});
     const looking = setInterval(() => lookForMates().catch(() => {}), 5000);
     cleanup.push(() => clearInterval(looking));
   }
@@ -1064,13 +1174,31 @@ async function routeScreen(current, id) {
 async function logScreen(current) {
   const log = await api.getLog();
   if (!current()) return;
-  main.replaceChildren(h("div", { class: "page stack" }, h("h1", {}, "Your log"),
+  main.replaceChildren(h("div", { class: "page stack" }, h("div", { class: "row spread" }, h("h1", {}, "Your log"),
+      log.walks.length ? h("a", { class: "button", href: `#/year/${log.walks[0].at.slice(0, 4)}` }, "Your year in a picture") : null),
     h("dl", { class: "totals" }, stat("On the treadmill", km(log.total_km)), stat("Time", duration(log.total_minutes)),
       stat("Walks", String(log.walks.length)), stat("Routes completed", String(log.completed))),
     log.walks.length ? h("ul", { class: "walks" }, log.walks.map(w => {
       const name = `${w.emoji ? `${w.emoji} ` : ""}${w.title || journey(w)}`;
       return walkRow(w, [w.route_id ? h("a", { href: `#/route/${w.route_id}` }, h("b", {}, name)) : h("b", {}, name), w.arrived ? ", arrived" : ""]);
     })) : h("div", { class: "empty" }, h("p", {}, "Your walks will be listed here."))));
+}
+
+async function yearScreen(current, year) {
+  main.replaceChildren(h("div", { class: "page stack" }, h("h1", {}, `Your ${year}`), h("p", { class: "soft", role: "status" }, "Drawing your year. The map takes a few seconds.")));
+  const r = await api.yearOf(year);
+  if (!current()) return;
+  const others = r.years.filter(y => y !== year).map(y => h("a", { class: "button", href: `#/year/${y}` }, String(y)));
+  const page = (...content) => main.replaceChildren(h("div", { class: "page stack" }, h("h1", {}, `Your ${year}`), ...content, others.length ? h("div", { class: "row" }, h("span", {}, "Other years:"), others) : ""));
+  if (!r.walks) return page(h("p", { class: "empty" }, `You didn't walk with LoopBand in ${year}.`));
+  const canvas = await picture(r, r.lines), blob = await new Promise(done => canvas.toBlob(done, "image/png"));
+  if (!current()) return;
+  const file = new File([blob], `loopband-${year}.png`, { type: "image/png" }), url = URL.createObjectURL(blob);
+  cleanup.push(() => URL.revokeObjectURL(url));
+  const share = navigator.canShare?.({ files: [file] }) && h("button", { type: "button", class: "main", onclick: () => navigator.share({ files: [file] }).catch(e => { if (e.name !== "AbortError") toast("Sharing didn't work. Save the picture instead."); }) }, "Share picture");
+  page(h("img", { class: "year-picture", src: url, alt: `In ${year} you walked ${km(r.km)} in ${r.walks} ${r.walks === 1 ? "walk" : "walks"}, on ${r.days} ${r.days === 1 ? "day" : "days"}. Your longest walk was ${km(r.longest.belt_km)}. Favourite places: ${r.places.slice(0, 3).map(p => `${p.place} (${km(p.km)})`).join(", ")}. A map shows everywhere you walked.` }),
+    h("div", { class: "row" }, share, h("a", { class: share ? "button" : "button main", href: url, download: file.name }, "Save picture")),
+    h("p", { class: "soft" }, `Your longest walk was on ${day(r.longest.at)}: ${r.longest.place}. All your walks this year took ${duration(r.minutes)}.`));
 }
 
 async function collectionScreen(current) {
@@ -1095,6 +1223,7 @@ async function accountScreen() {
   const join = h("button", {}, "Join"), again = async () => { user = await api.start(); go(); };
   const copy = h("button", { type: "button", class: "small", onclick: () => busy(copy, null, async () => { await navigator.clipboard.writeText(code); toast("Copied."); }) }, "Copy");
   const password = h("input", { type: "password", required: true, autocomplete: "new-password" }), savePassword = h("button", {}, "Change password");
+  const fresh = h("button", { type: "button", onclick: () => busy(fresh, null, () => recoveryDialog("Your new recovery code")) }, "Make a new code");
   const pick = h("input", { type: "file", accept: ".json,application/json", onchange: () => busy(pick, fileError, async () => {
     const chosen = pick.files[0];
     if (!chosen) return;
@@ -1120,7 +1249,10 @@ async function accountScreen() {
     h("section", { class: "card stack" }, h("h2", {}, "Bring your old walks along"),
       h("p", {}, "Choose the file with the walks from the LoopBand on your computer."), pick, fileError),
     h("form", { class: "card stack", onsubmit: e => { e.preventDefault(); busy(savePassword, passwordError, async () => { await api.changePassword(password.value); password.value = ""; toast("Password changed."); }); } },
-      h("h2", {}, "Password"), h("label", {}, "New password", password), passwordError, h("div", {}, savePassword))));
+      h("h2", {}, "Password"), h("label", {}, "New password", password), passwordError, h("div", {}, savePassword)),
+    h("section", { class: "card stack" }, h("h2", {}, "Recovery code"),
+      h("p", {}, "With this code you can choose a new password if you forget yours. Making a new code replaces the one you had."),
+      h("div", {}, fresh))));
 }
 
 // ---------- navigation ----------
@@ -1132,7 +1264,7 @@ async function go() {
   top_.hidden = !user;
   if (!user) return loginScreen();
   const [, page = "", id] = location.hash.split("/");
-  const tab = ["log", "collection", "account"].includes(page) ? `#/${page}` : page ? "#/routes" : "#/";
+  const tab = page === "year" ? "#/log" : ["log", "collection", "account"].includes(page) ? `#/${page}` : page ? "#/routes" : "#/";
   for (const a of top_.querySelectorAll("a[href^='#/']:not(.brand)")) {
     a.getAttribute("href") === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   }
@@ -1140,6 +1272,7 @@ async function go() {
     if (page === "new") await newScreen(current);
     else if (page === "route") await routeScreen(current, Number(id));
     else if (page === "log") await logScreen(current);
+    else if (page === "year") await yearScreen(current, Number(id) || new Date().getFullYear());
     else if (page === "collection") await collectionScreen(current);
     else if (page === "account") await accountScreen();
     else if (page === "routes") await routesScreen(current);

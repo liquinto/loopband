@@ -4,6 +4,7 @@ import { replay, streaks, ALL } from "./achievements.js";
 import { SUPABASE_KEY, SUPABASE_URL } from "./config.js";
 import * as geo from "./geo.js";
 import * as services from "./services.js";
+import { review } from "./year.js";
 import { advance, factor, headwind } from "./weather.js";
 
 const db = globalThis.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -78,16 +79,27 @@ export async function logIn(email, password) {
   return loadMe();
 }
 
-export async function signUp(name, email, password) {
+/** Asks one of our own functions at Supabase, for things that need no login. */
+async function send(name, body) {
   let r;
-  try {
-    r = await fetch(`${SUPABASE_URL}/functions/v1/signup`, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY },
-      body: JSON.stringify({ name, email, password }) });
-  } catch { throw new Error("Can't reach LoopBand. Check your internet connection."); }
+  try { r = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY }, body: JSON.stringify(body) }); }
+  catch { throw new Error("Can't reach LoopBand. Check your internet connection."); }
   const answer = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(answer.error || "Something went wrong. Try again.");
+}
+export async function signUp(name, email, password) {
+  await send("signup", { name, email, password });
   return logIn(email, password);
 }
+
+/** Sets a new password with a recovery code. The code is used up afterwards. */
+export async function recover(email, code, password) {
+  await send("reset", { email, code, password });
+  return logIn(email, password);
+}
+/** Makes a new recovery code. It can't be shown again later; an older one stops working. */
+export const newRecoveryCode = async () => (await ask(db.rpc("new_recovery_code"))).match(/.{4}/g).join("-");
+export const hasRecoveryCode = () => ask(db.rpc("has_recovery_code"));
 
 export async function logOut() {
   await db.auth.signOut({ scope: "local" });
@@ -196,6 +208,7 @@ async function withTexts(list) {
 
 // ---------- routes ----------
 
+const WALK = "id, route_id, at, source, belt_km, minutes, from_km, to_km, headwind, weather";  // not the trace, which is long
 const SUMMARY = "id, start_name, end_name, total_km, at_km, near, created_at, completed_at, title, emoji, ready_key, use_weather, stops, party";
 export const GONE = "This route doesn't exist any more.";
 const points = new Map();  // the lines of routes; they never change
@@ -261,7 +274,7 @@ export const renameRoute = (id, title) => ask(db.from("routes").update({ title: 
 export const deleteRoute = id => ask(db.from("routes").update({ deleted_at: new Date().toISOString() }).eq("id", id));
 
 export async function getRoute(id) {
-  const [row, line, walks, ready] = await Promise.all([routeRow(id), pointsOf(id), ask(db.from("walks").select("*").eq("route_id", id).order("id", { ascending: false })), readyRoutes()]);
+  const [row, line, walks, ready] = await Promise.all([routeRow(id), pointsOf(id), ask(db.from("walks").select(WALK).eq("route_id", id).order("id", { ascending: false })), readyRoutes()]);
   return { ...summary(row, ready), points: line, walks };
 }
 
@@ -336,12 +349,12 @@ export async function streetPhoto(route, km) {
 async function history() {
   const rows = [], size = 1000;
   for (let from = 0; ; from += size) {
-    const part = await ask(db.from("walks").select("*, route:routes(start_name, end_name, title, emoji, total_km, deleted_at, stops, ready_key)").order("id").range(from, from + size - 1));
+    const part = await ask(db.from("walks").select(`${WALK}, route:routes(start_name, end_name, title, emoji, total_km, deleted_at, stops, ready_key)`).order("id").range(from, from + size - 1));
     rows.push(...part);
     if (part.length < size) break;
   }
   const ready = await readyRoutes();
-  const walks = rows.map(({ route: r, ...w }) => ({ ...w, stops: stopsOf(r, ready), place: r.title || `${r.start_name} to ${r.end_name}`, route_id: r.deleted_at ? null : w.route_id,
+  const walks = rows.map(({ route: r, ...w }) => ({ ...w, stops: stopsOf(r, ready), place: r.title || `${r.start_name} to ${r.end_name}`, line: w.route_id, route_id: r.deleted_at ? null : w.route_id,
     start_name: r.start_name, end_name: r.end_name, title: r.title, emoji: r.emoji, arrived: w.to_km >= r.total_km, route_total: r.total_km }));
   return { walks, cards: collected(walks) };
 }
@@ -363,7 +376,7 @@ export function collected(walks) {
 }
 
 /** Move along the route. The same walk sent twice counts once. */
-export async function saveWalk(id, { client_id, km, minutes, source }) {
+export async function saveWalk(id, { client_id, km, minutes, source, trace = null }) {
   number(km, "the distance in km", 0.01, 100);
   if (minutes !== null) number(minutes, "the time in minutes", 0, 1440);
   const line = await pointsOf(id);
@@ -371,15 +384,16 @@ export async function saveWalk(id, { client_id, km, minutes, source }) {
     const route = await routeRow(id);
     const weather = route.use_weather && !route.completed_at ? await services.currentWeather(geo.position(line, route.at_km)) : null;
     const [to, wind] = advance(line, route.at_km, km, weather);
-    const before = await history();
-    const saved = await ask(db.rpc("save_walk", { route: id, walk: { client_id, at: localTime(), source, belt_km: km, minutes, from_km: route.at_km, to_km: to, headwind: wind, weather } }));
+    const [before, wins] = await Promise.all([history(), won()]);
+    const saved = await ask(db.rpc("save_walk", { route: id, walk: { client_id, at: localTime(), source, belt_km: km, minutes, from_km: route.at_km, to_km: to, headwind: wind, weather, trace } }));
     if (saved.moved) continue;  // another device saved a walk just now
-    if (saved.again) return { walk: saved.walk, arrived: saved.walk.to_km >= route.total_km, earned: [], postcards: [] };
+    if (saved.again) return { walk: saved.walk, arrived: saved.walk.to_km >= route.total_km, earned: [], postcards: [], races: [] };
     // The walk is safe now. What it earned is a nicety, so don't fail on that.
-    const result = { walk: saved.walk, arrived: saved.walk.to_km >= route.total_km, earned: [], postcards: [] };
+    const result = { walk: saved.walk, arrived: saved.walk.to_km >= route.total_km, earned: [], postcards: [], races: [] };
     try {
-      const after = await history(), had = new Set(replay(before.walks).filter(a => a.earned_at).map(a => a.key)), cards = new Set(before.cards.map(c => c.article));
-      result.earned = replay(after.walks).filter(a => a.earned_at && !had.has(a.key));
+      const [after, now] = await Promise.all([history(), won()]), had = new Set(replay(before.walks, wins).filter(a => a.earned_at).map(a => a.key)), cards = new Set(before.cards.map(c => c.article));
+      result.races = now.list.filter(r => !wins.list.some(q => q.id === r.id));
+      result.earned = replay(after.walks, now).filter(a => a.earned_at && !had.has(a.key));
       result.postcards = await withTexts(after.cards.filter(c => !cards.has(c.article)));
     } catch (e) { console.warn(e); }
     return result;
@@ -395,18 +409,19 @@ export async function getLog() {
 }
 
 export async function collection() {
-  const { walks, cards } = await history();
-  return { achievements: replay(walks), postcards: (await withTexts(cards)).reverse() };
+  const [{ walks, cards }, wins] = await Promise.all([history(), won()]);
+  return { achievements: replay(walks, wins), postcards: (await withTexts(cards)).reverse() };
 }
 
 export async function dashboard() {
   const now = new Date(), today = dateOf(now), monday = shift(now, -((now.getDay() + 6) % 7)), week = n => shift(monday, -7 * n);
-  const [{ walks, cards }, profile, routes, people] = await Promise.all([history(), one(db.from("profiles").select("goal_km").eq("id", me.id), "Log in first."), listRoutes(),
-    ask(db.rpc("home_people", { monday: dateOf(monday) }))]);
+  const [{ walks, cards }, profile, routes, people, challenges, safe] = await Promise.all([history(), one(db.from("profiles").select("goal_km").eq("id", me.id), "Log in first."), listRoutes(),
+    ask(db.rpc("home_people", { monday: dateOf(monday) })), getChallenges(), hasRecoveryCode().catch(() => true)]);
   const byDay = new Map();
   for (const w of walks) byDay.set(w.at.slice(0, 10), (byDay.get(w.at.slice(0, 10)) ?? 0) + w.belt_km);
   const since = (start, end) => [...byDay].reduce((sum, [d, km]) => d >= dateOf(start) && (!end || d < dateOf(end)) ? sum + km : sum, 0);
-  const [streak, best] = streaks([...byDay.keys()], today), earned = replay(walks).filter(a => a.earned_at);
+  const [streak, best] = streaks([...byDay.keys()], today), earned = replay(walks, wonBy(challenges)).filter(a => a.earned_at);
+  const recent = now.getMonth() === 11 ? now.getFullYear() : now.getMonth() === 0 ? now.getFullYear() - 1 : null;  // around New Year
   const span = n => Array.from({ length: n }, (_, i) => n - 1 - i);
   return {
     week_km: since(monday), last_week_km: since(week(1), monday), month_km: since(new Date(now.getFullYear(), now.getMonth(), 1)),
@@ -414,9 +429,43 @@ export async function dashboard() {
     goal_km: profile.goal_km, days_left: 7 - (now.getDay() + 6) % 7, streak, best_streak: best, route: routes.find(r => !r.completed_at) ?? null, postcard_count: cards.length,
     days: span(14).map(i => dateOf(shift(now, -i))).map(date => ({ date, km: byDay.get(date) ?? 0 })),
     weeks: span(12).map(i => ({ date: dateOf(week(i)), km: since(week(i), week(i - 1)) })),
-    people, earned: earned.sort((a, b) => b.earned_at.localeCompare(a.earned_at)).slice(0, 4), earned_count: earned.length, achievement_count: ALL.length,
+    people, challenges, safe, last_week: challenges.weeks.filter(w => w.week === dateOf(week(1))),
+    review: recent && walks.some(w => w.at.startsWith(`${recent}-`)) ? recent : null,
+    earned: earned.sort((a, b) => b.earned_at.localeCompare(a.earned_at)).slice(0, 4), earned_count: earned.length, achievement_count: ALL.length,
   };
 }
+
+/** The numbers of a year and the lines of its routes, also of the ones you deleted since. */
+export async function yearOf(year) {
+  const { walks, cards } = await history(), result = review(walks, year, cards), lines = new Map(), missing = [];
+  for (const { line } of result.routes) points.has(line) ? lines.set(line, points.get(line)) : missing.push(line);
+  for (let i = 0; i < missing.length; i += 10) {
+    for (const r of await ask(db.from("routes").select("id, points").in("id", missing.slice(i, i + 10)))) lines.set(r.id, r.points);
+  }
+  return { ...result, lines, years: [...new Set(walks.map(w => Number(w.at.slice(0, 4))))].sort((a, b) => b - a) };
+}
+
+/** Your latest walk that says how long it took, for the ghost. */
+export const lastPace = async () => (await ask(db.from("walks").select("belt_km, minutes, trace").gte("belt_km", 0.1).or("minutes.gt.0,trace.not.is.null").order("id", { ascending: false }).limit(1)))[0] ?? null;
+
+// ---------- challenges at home ----------
+
+/** The winners of past weeks and all races. Extra, so a failure leaves them out. */
+export async function getChallenges() {
+  try { return await ask(db.rpc("challenges", { today: dateOf(new Date()) })); }
+  catch (e) { if (e instanceof LoggedOut) throw e; console.warn("Challenges:", e.message); return { weeks: [], races: [] }; }
+}
+/** What you won yourself. A week is won on the Monday after it. */
+function wonBy({ weeks, races }) {
+  const list = races.filter(r => r.people.length > 1 && r.people[0].me && r.people[0].finished_at);
+  return { list, races: list.map(r => localTime(new Date(r.people[0].finished_at))),
+    weeks: weeks.filter(w => w.me).map(w => localTime(new Date(...w.week.split("-").map((v, i) => i === 1 ? v - 1 : i === 2 ? Number(v) + 7 : Number(v))))) };
+}
+const won = async () => wonBy(await getChallenges());
+
+export const startRace = km => ask(db.rpc("start_race", { target: number(km, "the distance in km", 1, 500) }));
+export const raceTo = (id, place, km) => ask(db.rpc("start_place_race", { route: id, place, km }));
+export const cancelRace = id => ask(db.rpc("cancel_race", { which: id }));
 
 // ---------- walking together ----------
 
