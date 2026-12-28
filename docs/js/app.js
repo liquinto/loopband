@@ -283,14 +283,14 @@ const journey = r => isLoop(r) ? `Loop from ${r.start_name}` : `${r.start_name} 
 
 /** The name on the signpost, with where it starts and ends underneath. */
 function signText(r, tag = "div") {
-  return h(tag, {}, h("strong", {}, r.emoji ? `${r.emoji} ` : "", r.title || r.end_name),
+  return h(tag, {}, h("strong", {}, r.title || r.end_name),
     h("small", {}, r.title ? journey(r) : isLoop(r) ? "a loop" : `from ${r.start_name}`));
 }
 
 function routeSign(r) {
   const left = r.total_km - r.at_km;
   return h("li", {},
-    h("a", { class: `sign${r.completed_at ? " done" : ""}`, href: `#/route/${r.id}` }, signText(r),
+    h("a", { class: `sign${r.completed_at ? " done" : ""}`, href: `#/route/${r.id}` }, r.photo ? photoOf(r.photo) : null, signText(r),
       h("div", { class: "km num" }, km(r.completed_at ? r.total_km : left),
         h("small", {}, r.completed_at ? `arrived ${new Date(r.completed_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : r.at_km ? "to go" : "not started"))),
     r.completed_at ? null : track(r.at_km / r.total_km));
@@ -425,21 +425,32 @@ async function dashboardScreen(current) {
 
 // ---------- routes ----------
 
-/** A small drawing of the route's outline. */
-function outline(shape) {
-  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
-  const squeeze = Math.cos(shape[0][0] * Math.PI / 180);
-  const xs = shape.map(p => p[1] * squeeze), ys = shape.map(p => -p[0]);
-  const [x0, y0] = [Math.min(...xs), Math.min(...ys)], size = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0);
-  const scale = 52 / size, dx = (64 - (Math.max(...xs) - x0) * scale) / 2, dy = (64 - (Math.max(...ys) - y0) * scale) / 2;
-  const at = i => [((xs[i] - x0) * scale + dx).toFixed(1), ((ys[i] - y0) * scale + dy).toFixed(1)];
-  svg.setAttribute("viewBox", "0 0 64 64");
-  svg.setAttribute("aria-hidden", "true");
-  const add = (tag, attrs) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.append(e); };
-  add("polyline", { points: shape.map((_, i) => at(i).join(",")).join(" "), fill: "none", stroke: "#123a7c", "stroke-width": 3, "stroke-linejoin": "round", "stroke-linecap": "round" });
-  const [cx, cy] = at(shape.length - 1);
-  add("circle", { cx, cy, r: 4.5, fill: "#c8202f", stroke: "#fff", "stroke-width": 2 });
-  return svg;
+// How you look at the ready-made routes. Kept while the page is open, so it is the same when you come back from a route.
+const routeList = { which: "all", order: "short", view: "photo" };
+
+function photoOf(p) {
+  const img = h("img", { src: smaller(p.photo), alt: "", loading: "lazy", onerror: () => { img.src !== p.photo ? img.src = p.photo : img.remove(); } });  // not every photo has every size
+  img.style.objectPosition = p.at ?? "50% 50%";
+  return img;
+}
+/** The photo of a ready-made route, with its maker, as the licences ask. */
+const routePhoto = r => h("div", { class: "view-of" }, photoOf(r.photo), h("a", { href: r.photo.photo_page, target: "_blank", rel: "noopener" }, `Photo: ${r.photo.maker}, ${r.photo.licence}`));
+function routeMap(title, shape) {
+  const map = sharedMap(title);
+  map.whenSeen(shape);
+  return h("div", { class: "view-of" }, map.canvas);
+}
+
+/** Five stars to press. Pressing the number you gave takes them away. */
+function starRow(title, key) {
+  const row = h("div", { class: "stars", role: "group", "aria-label": `Your stars for ${title}` });
+  const draw = () => {
+    const given = api.starsOf(key);
+    [...row.children].forEach((b, i) => { b.classList.toggle("on", i < given); b.setAttribute("aria-pressed", String(i + 1 === given)); });
+  };
+  row.append(...[1, 2, 3, 4, 5].map(n => h("button", { type: "button", "aria-label": `${n} ${n === 1 ? "star" : "stars"}`, onclick: () => busy({}, null, async () => { await api.giveStars(key, api.starsOf(key) === n ? 0 : n); draw(); }) }, "★")));
+  draw();
+  return row;
 }
 
 async function routesScreen(current) {
@@ -453,35 +464,43 @@ async function routesScreen(current) {
       location.hash = `#/route/${id}`;
     }) }, finished ? "Walk it again" : "Walk this route");
     const stops = r.stops.slice(1, -1).map(s => s[0]), lands = [...new Set(r.countries.map(c => c[0]))];
-    return h("li", { class: "ready" }, outline(r.shape),
-      h("div", { class: "stack tight" }, h("h3", {}, `${r.emoji} ${r.title}`), h("p", {}, r.about),
+    return h("li", { class: "ready" }, routeList.view === "map" ? routeMap(r.title, r.shape) : routePhoto(r),
+      h("div", { class: "stack tight" }, h("div", { class: "row spread" }, h("b", { class: "num length" }, km(r.total_km)), starRow(r.title, r.key)), h("h3", {}, r.title), h("p", {}, r.about),
         h("p", { class: "flags", role: "img", "aria-label": lands.map(c => countryName(c, true)).join(", ") }, lands.map(flag).join(" ")),
-        h("p", { class: "soft" }, h("b", { class: "num" }, km(r.total_km)), stops.length ? ` past ${stops.slice(0, 3).join(", ")}${stops.length > 3 ? ` and ${stops.length - 3} more` : ""}` : ` from ${r.stops[0][0]}`),
-        h("div", {}, mine ? h("a", { class: "button", href: `#/route/${mine.id}` }, "Continue") : add)));
+        h("p", { class: "soft" }, stops.length ? `Past ${stops.slice(0, 3).join(", ")}${stops.length > 3 ? ` and ${stops.length - 3} more` : ""}` : `From ${r.stops[0][0]} to ${r.stops.at(-1)[0]}`),
+        h("div", { class: "go" }, mine ? h("a", { class: "button", href: `#/route/${mine.id}` }, "Continue") : add)));
   };
   const groupCard = g => {
     const join = h("button", { type: "button", class: "main", onclick: () => busy(join, null, async () => {
       const id = await api.joinGroup(g.party);
       location.hash = `#/route/${id}`;
     }) }, "Walk along");
-    return h("li", { class: "ready" }, outline(g.shape), h("div", { class: "stack tight" },
-      h("h3", {}, `${g.emoji ? `${g.emoji} ` : ""}${g.title || journey(g)}`),
+    return h("li", { class: "ready" }, routeMap(g.title || journey(g), g.shape), h("div", { class: "stack tight" },
+      h("h3", {}, g.title || journey(g)),
       h("p", {}, `${g.walkers.map(w => `${w.name} is at ${km(w.at_km)}`).join(", ")} of ${km(g.total_km)}. You start at the beginning and walk at your own pace.`),
       h("div", {}, join)));
   };
-  const list = h("ul", { class: "stack" }), sorted = [...ready].sort((a, b) => a.total_km - b.total_km);
-  const filter = which => {
-    list.replaceChildren(...sorted.filter(r => which === "all" || r.kind === which || r.countries.some(([c]) => continentOf(c) === which)).map(card));
+  const list = h("ul", { class: "gallery" }), count = h("p", { class: "soft", role: "status" });
+  const orders = { short: (a, b) => a.total_km - b.total_km, long: (a, b) => b.total_km - a.total_km, name: (a, b) => a.title.localeCompare(b.title),
+    stars: (a, b) => api.starsOf(b.key) - api.starsOf(a.key) || a.total_km - b.total_km };
+  const show = () => {
+    const { which, order } = routeList, found = ready.filter(r => which === "all" || r.kind === which || r.countries.some(([c]) => continentOf(c) === which)).sort(orders[order]);
+    count.textContent = `${found.length} ${found.length === 1 ? "route" : "routes"}`;
+    list.replaceChildren(...found.map(card));
   };
-  filter("all");
-  main.replaceChildren(h("div", { class: "page stack" },
+  const change = name => value => { routeList[name] = value; show(); };
+  const order = h("select", { onchange: () => change("order")(order.value) }, [["short", "Shortest first"], ["long", "Longest first"], ["stars", "Most stars first"], ["name", "Name, A to Z"]].map(([value, text]) => h("option", { value }, text)));
+  order.value = routeList.order;
+  show();
+  main.replaceChildren(h("div", { class: "page wide stack" },
     h("div", { class: "row spread" }, h("h1", {}, "Your routes"), h("a", { class: "button main", href: "#/new" }, "Plan your own")),
     active.length ? h("ul", { class: "stack" }, active.map(routeSign))
       : h("p", { class: "empty" }, "No route yet. Plan your own, or pick one below. Every kilometre on the treadmill moves you along it, and your place is saved."),
     groups.length ? h("h2", { class: "gap" }, "Walk along with someone") : null,
-    groups.length ? h("ul", { class: "stack" }, groups.map(groupCard)) : null,
-    h("h2", { class: "gap" }, `${ready.length} ready-made routes`),
-    choices([["all", "All"], ["sights", "Past the sights"], ["journey", "Long journeys"], ...continents.map(c => [c, c])], "all", filter), list,
+    groups.length ? h("ul", { class: "gallery" }, groups.map(groupCard)) : null,
+    h("h2", { class: "gap" }, "Ready-made routes"),
+    choices([["all", "All"], ["sights", "Past the sights"], ["journey", "Long journeys"], ...continents.map(c => [c, c])], routeList.which, change("which")),
+    h("div", { class: "row spread sorting" }, h("label", {}, "Sort by", order), choices([["photo", "Photos"], ["map", "Maps"]], routeList.view, change("view"))), count, list,
     done.length ? h("h2", { class: "gap" }, "Completed") : null,
     done.length ? h("ul", { class: "stack" }, done.map(routeSign)) : null));
 }
@@ -1213,6 +1232,7 @@ async function routeScreen(current, id) {
     h("div", { class: "sign" }, signText(route, "h1"),
       h("div", { class: "km num" }, toGo, h("small", {}, route.completed_at ? "completed" : "to go"))),
     h("div", {}, h("div", { class: "track" }, bar), h("div", { class: "ends num" }, walkedLabel, h("span", { class: "soft" }, `${km(route.total_km)} in total`)), nextEl, nearEl),
+    h("div", { class: "row rating" }, h("span", {}, "Your stars"), starRow(route.title || journey(route), api.starKey(route))),
     action, afterAction,
     route.completed_at || !conditions ? null : windBox(conditions, route.use_weather, clockEl),
     aroundBox, streetBox, passedBox, groupBox,
@@ -1260,7 +1280,7 @@ async function logScreen(current) {
     h("dl", { class: "totals" }, stat("On the treadmill", km(log.total_km)), stat("Time", duration(log.total_minutes)),
       stat("Walks", String(log.walks.length)), stat("Routes completed", String(log.completed))),
     log.walks.length ? h("ul", { class: "walks" }, log.walks.map(w => {
-      const name = `${w.emoji ? `${w.emoji} ` : ""}${w.title || journey(w)}`;
+      const name = w.title || journey(w);
       return walkRow(w, [w.route_id ? h("a", { href: `#/route/${w.route_id}` }, h("b", {}, name)) : h("b", {}, name), w.arrived ? ", arrived" : ""]);
     })) : h("div", { class: "empty" }, h("p", {}, "Your walks will be listed here."))));
 }
@@ -1394,7 +1414,7 @@ async function shareDialog(id) {
     [to, () => { if (+to.value < +from.value + 2) { to.value = Math.max(+to.value, 2); from.value = Math.min(+from.value, +to.value - 2); } }]]) one.addEventListener("input", () => { push(); show(); });
   part.addEventListener("change", show);
   const send = h("button", { class: "main" }, "Share");
-  const d = openDialog(h("h2", {}, "Share this walk"), h("p", {}, `${walk.emoji ? `${walk.emoji} ` : ""}${walk.place}, `, length), map.canvas,
+  const d = openDialog(h("h2", {}, "Share this walk"), h("p", {}, `${walk.place}, `, length), map.canvas,
     h("form", { class: "stack", onsubmit: e => { e.preventDefault(); busy(send, error, async () => {
       const [low, high] = range();
       await api.shareWalk(walk, low, high, note.value, cards.filter(c => c.box.checked && inside(c)));
@@ -1411,7 +1431,7 @@ async function shareDialog(id) {
 async function pickWalkDialog() {
   const walks = (await api.getLog()).walks.filter(w => w.to_km - w.from_km >= 0.005).slice(0, 8);
   const d = openDialog(h("h2", {}, "Which walk?"), walks.length ? h("ul", { class: "around" }, walks.map(w => h("li", {}, h("button", { type: "button", onclick: e => busy(e.currentTarget, null, async () => { await shareDialog(w.id); d.close(); }) },
-      h("span", {}, h("b", {}, `${w.emoji ? `${w.emoji} ` : ""}${w.title || journey(w)}`), h("small", {}, `${day(w.at)}, ${km(w.belt_km)}`)))))) : h("p", {}, "You can share a walk after your first one."),
+      h("span", {}, h("b", {}, w.title || journey(w)), h("small", {}, `${day(w.at)}, ${km(w.belt_km)}`)))))) : h("p", {}, "You can share a walk after your first one."),
     h("p", { class: "soft" }, "Older walks have a Share button in your ", h("a", { href: "#/log" }, "log"), "."), h("button", { type: "button", class: "quiet", onclick: () => d.close() }, "Cancel"));
 }
 
@@ -1449,7 +1469,7 @@ function postCard(p) {
     h("div", { class: "row spread byline" }, face(p.name, p.look), h("p", {}, h("b", {}, p.name), ` ${what}`, h("br"), h("span", { class: "soft" }, ago(p.created_at))),
       p.mine ? h("button", { type: "button", class: "quiet small danger", onclick: act("Delete this post?", "It disappears for everyone, with its comments. Your walk stays in your log.", "Delete post", () => api.deletePost(p.id)) }, "Delete") : null),
     p.note ? h("p", { class: "note" }, p.note) : null,
-    h("div", {}, map.canvas, h("h2", { class: "post-place" }, `${p.emoji ? `${p.emoji} ` : ""}${p.place}`), h("p", { class: "soft num" }, `${day(p.walk_at)}, from ${km(p.from_km)} to ${km(p.to_km)} on the route`)),
+    h("div", {}, map.canvas, h("h2", { class: "post-place" }, p.place), h("p", { class: "soft num" }, `${day(p.walk_at)}, from ${km(p.from_km)} to ${km(p.to_km)} on the route`)),
     cards.length ? h("ul", { class: "album" }, cards) : null,
     h("div", { class: "row" }, cheer, who),
     comments.length ? h("ul", { class: "comments" }, comments) : null,

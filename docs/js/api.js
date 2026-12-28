@@ -66,7 +66,8 @@ async function loadMe() {
   me = profile && { ...profile, email: session.user.email, home };
   if (!me) return me;
   addLandmarks();
-  me.look = outfit(await recall([LOOK]).then(() => known.get(LOOK)).catch(() => null));
+  await recall([LOOK, STARS]).catch(() => {});
+  me.look = outfit(known.get(LOOK));
   return me;
 }
 
@@ -156,6 +157,17 @@ export async function wear(look) {
   me.look = look;
 }
 
+/** The stars you gave to routes, as {key: 1 to 5}. Kept with the lookups too. */
+const STARS = "stars";
+/** Everyone's ready-made route has the same key; a route you planned has its own. */
+export const starKey = r => r.ready_key ?? `own-${r.id}`;
+export const starsOf = key => { const n = known.get(STARS)?.[key]; return Number.isInteger(n) && n > 0 && n < 6 ? n : 0; };
+export async function giveStars(key, n) {
+  const now = await ask(db.from("lookups").select("value").eq("key", STARS).maybeSingle());  // you may have given some on another device
+  const { [key]: old, ...others } = now?.value ?? {};
+  await remember([[STARS, n ? { ...others, [key]: n } : others]]);
+}
+
 // ---------- what was looked up before ----------
 
 const known = new Map(), busy = new Set(), failed = new Map();
@@ -234,7 +246,7 @@ const routeRow = id => one(db.from("routes").select(SUMMARY).eq("id", id).is("de
 
 /** Landmarks as [name, km, Wikipedia article or null]. */
 const stopsOf = (r, ready) => ready.find(q => q.key === r.ready_key)?.stops ?? r.stops ?? [];
-const summary = (r, ready) => ({ ...r, stops: stopsOf(r, ready).map(s => s.slice(0, 2)), together: Boolean(r.party) });
+const summary = (r, ready) => ({ ...r, stops: stopsOf(r, ready).map(s => s.slice(0, 2)), photo: ready.find(q => q.key === r.ready_key)?.photo ?? null, together: Boolean(r.party) });
 
 export async function listRoutes() {
   const [rows, ready] = await Promise.all([
@@ -256,7 +268,7 @@ export async function planRoute({ start: a, end: b }) {
 
 export async function addReady(key) {
   const [ready, line] = await Promise.all([readyRoutes(), readyLine(key)]), r = ready.find(q => q.key === key), first = r.stops[0][0];
-  return addRoute({ points: line, title: r.title, emoji: r.emoji, ready_key: key, start_name: first, end_name: r.stops.at(-1)[0] });
+  return addRoute({ points: line, title: r.title, ready_key: key, start_name: first, end_name: r.stops.at(-1)[0] });
 }
 export async function addPlanned({ start: a, end: b, title, use_weather }) {
   const line = await services.walkingRoute(a, b);

@@ -1,0 +1,63 @@
+# The photo of each ready-made route: key | the place whose postcard photo it is | where to look in the photo (left, top), when the middle isn't best
+rome | Colosseum
+amsterdam | Magere Brug
+paris | Louvre
+golden-gate | Golden Gate Bridge
+manhattan | Brooklyn Bridge
+kinderdijk | Kinderdijk
+marathon | Panathenaic Stadium
+hadrian | Housesteads Roman Fort
+highlands | Buachaille Etive Mòr
+eleven-cities | Sloten, Friesland
+netherlands | Groningen
+camino | Santiago de Compostela Cathedral | 50% 25%
+london | Tower Bridge
+barcelona | Sagrada Família | 50% 25%
+prague | Charles Bridge
+tokyo | Sensō-ji
+kyoto | Kinkaku-ji
+beijing | Temple of Heaven
+hong-kong | Wong Tai Sin Temple (Hong Kong)
+bangkok | Wat Arun
+singapore | Marina Bay Sands
+cairo | Great Sphinx of Giza
+marrakech | Ben Youssef Madrasa
+washington | Lincoln Memorial
+boston | Massachusetts State House
+las-vegas | Bellagio (resort)
+mexico-city | Palacio de Bellas Artes
+istanbul | Hagia Sophia
+berlin | Brandenburg Gate
+lisbon | Belém Tower | 50% 20%
+seoul | Bukchon Hanok Village
+cape-town | Boulders Beach
+hollywood | Griffith Observatory
+havana | El Capitolio
+rio | Christ the Redeemer (statue) | 50% 8%
+buenos-aires | Caminito
+melbourne | Flinders Street railway station
+alaska-chile | Monument Valley
+icefields | Peyto Lake
+yucatan | Chichen Itza
+great-wall | Jinshanling
+silk-road | Registan
+golden-triangle | Taj Mahal
+petra | Petra | 50% 20%
+nile | Abu Simbel | 50% 60%
+sahara | Aït Benhaddou
+safari | Mount Kilimanjaro
+garden-route | Knysna
+great-ocean-road | The Twelve Apostles (Victoria)
+outback | Uluru
+iceland | Seljalandsfoss
+norway | Arctic Cathedral
+venice | Santa Maria della Salute
+sydney | Sydney Opera House
+route-66 | Cadillac Ranch
+grand-canyon | Mather Point
+inca | Machu Picchu
+patagonia | Cuernos del Paine
+tokaido | Mount Fuji
+vietnam | Hội An Ancient Town
+everest | Everest base camps
+new-zealand | Milford Sound

@@ -26,7 +26,7 @@ const routes = [];
 for (const line of readFileSync(new URL("ready_routes.txt", import.meta.url), "utf8").split("\n")) {
   if (!line.trim() || line.startsWith("#")) continue;
   const parts = line.replace(/^= /, "").split("|").map(s => s.trim());
-  if (line.startsWith("= ")) { const [key, emoji, kind, title, about] = parts; routes.push({ key, emoji, kind, title, about, stops: [] }); }
+  if (line.startsWith("= ")) { const [key, kind, title, about] = parts; routes.push({ key, kind, title, about, stops: [] }); }
   else if (line === "~") routes.at(-1).stops.at(-1).straight = true;
   else if (/^[+~] /.test(line)) (routes.at(-1).stops.at(-1).then ??= []).push({ spot: line.slice(2).split(",").map(Number), jump: line[0] === "~" });
   else routes.at(-1).stops.push({ name: parts[0], article: parts[1], spot: parts[2]?.split(",").map(Number) });
@@ -111,7 +111,7 @@ mkdirSync(new URL("routes/", DATA), { recursive: true });
 const saved = read("routes.json"), result = new Map(saved.map(r => [r.key, r]));
 for (const r of saved) if (r.points) {  // from before every line had its own file
   write(`routes/${r.key}.json`, r.points);
-  result.set(r.key, { key: r.key, emoji: r.emoji, kind: r.points.at(-1)[2] < 25 ? "sights" : "journey", title: r.title, about: r.about, stops: r.stops, total_km: r.points.at(-1)[2], shape: geo.shape(r.points), countries: await countries(r.points) });
+  result.set(r.key, { key: r.key, kind: r.points.at(-1)[2] < 25 ? "sights" : "journey", title: r.title, about: r.about, stops: r.stops, total_km: r.points.at(-1)[2], shape: geo.shape(r.points), countries: await countries(r.points) });
 }
 for (const key of result.keys()) if (!existsSync(new URL(`routes/${key}.json`, DATA))) result.delete(key);
 const only = process.argv[3]?.split(","), todo = process.argv[2] === "cards" ? [] : routes.filter(r => !existsSync(new URL(`routes/${r.key}.json`, DATA)) && (!only || only.includes(r.key)));
@@ -135,7 +135,7 @@ for (const r of todo) {
   line = line.map(p => [Number(p[0].toFixed(5)), Number(p[1].toFixed(5)), Number(p[2].toFixed(3))]);
   passed.at(-1)[1] = line.at(-1)[2];  // exactly, or its postcard would never arrive
   write(`routes/${r.key}.json`, line);
-  result.set(r.key, { key: r.key, emoji: r.emoji, kind: r.kind, title: r.title, about: r.about, stops: passed, total_km: line.at(-1)[2], shape: geo.shape(line), countries: await countries(line) });
+  result.set(r.key, { key: r.key, kind: r.kind, title: r.title, about: r.about, stops: passed, total_km: line.at(-1)[2], shape: geo.shape(line), countries: await countries(line) });
   write("routes.json", [...result.values()]);
   console.log(`${r.key}: ${total.toFixed(1)} km, ${line.length} points, ${result.get(r.key).countries.map(c => c[0]).join(" ")}`);
   notes.forEach(n => console.log(n));
@@ -177,4 +177,12 @@ for (const t of used) {
   if (!cards[t]?.photo || cards[t].story.length < 60) console.log("NO CARD, PHOTO OR STORY:", t);
 }
 save();
+
+for (const line of readFileSync(new URL("route_photos.txt", import.meta.url), "utf8").split("\n")) {
+  if (!line.trim() || line.startsWith("#")) continue;
+  const [key, article, at] = line.split("|").map(s => s.trim()), { photo, photo_page, maker, licence } = cards[article] ?? {}, route = result.get(key);
+  if (route && photo) route.photo = { photo, photo_page, maker, licence, ...at ? { at } : {} };
+}
+for (const r of result.values()) if (!r.photo) console.log("NO PHOTO, add it to route_photos.txt:", r.key);
+write("routes.json", [...result.values()]);
 console.log("done");

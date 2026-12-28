@@ -7,13 +7,13 @@ export function review(walks, year, cards = []) {
   const mine = walks.filter(w => w.at.startsWith(`${year}-`)), months = Array(12).fill(0), routes = new Map();
   for (const w of mine) {
     months[Number(w.at.slice(5, 7)) - 1] += w.belt_km;
-    const r = routes.get(w.line) ?? { line: w.line, place: w.place, emoji: w.emoji, km: 0, parts: [] };
+    const r = routes.get(w.line) ?? { line: w.line, place: w.place, km: 0, parts: [] };
     r.km += w.belt_km;
     r.parts.push([w.from_km, w.to_km]);
     routes.set(w.line, r);
   }
   const places = new Map();  // the same place walked twice counts once
-  for (const r of routes.values()) places.set(r.place, { place: r.place, emoji: r.emoji, km: (places.get(r.place)?.km ?? 0) + r.km });
+  for (const r of routes.values()) places.set(r.place, { place: r.place, km: (places.get(r.place)?.km ?? 0) + r.km });
   const days = [...new Set(mine.map(w => w.at.slice(0, 10)))];
   return {
     year, walks: mine.length, months, days: days.length, streak: days.length ? streaks(days, days.at(-1))[1] : 0,
@@ -137,7 +137,7 @@ export async function picture(r, lines) {
   write("Favourite places", EDGE, 1008, 32);
   r.places.slice(0, 3).forEach((p, i) => {
     const y = 1074 + i * 84;
-    write(`${p.emoji ? `${p.emoji} ` : ""}${p.place}`, EDGE, y, 30, { weight: 700, width: 430 });
+    write(p.place, EDGE, y, 30, { weight: 700, width: 430 });
     write(`${kilometres(p.km)} km`, EDGE, y + 34, 26, { weight: 500, color: SOFT });
   });
   const left = 570, bottom = 1258, tall = 190, step = (W - EDGE - left) / 12, most = Math.max(...r.months);

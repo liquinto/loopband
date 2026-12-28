@@ -69,6 +69,7 @@ test("the ready-made routes are complete", () => {
     assert.ok(Math.abs(line.at(-1)[2] - r.total_km) < 0.01 && r.stops[0][1] === 0 && r.stops.at(-1)[1] === r.total_km, r.key);
     assert.ok(r.stops.every((s, i) => !i || s[1] > r.stops[i - 1][1]), `${r.key}: stops in order`);
     assert.ok(["sights", "journey"].includes(r.kind) && r.countries.length && r.countries[0][1] === 0 && r.countries.every(([c]) => continentOf(c)), r.key);
+    assert.ok(/^https:\/\/\w+\.wikimedia\.org\//.test(r.photo.photo) && r.photo.photo_page && r.photo.maker && r.photo.licence, `${r.key}: photo`);
     for (const [name, , article] of r.stops) if (article) assert.ok(cards[article]?.story && cards[article].link, `${r.key}: ${name}`);
   }
 });
