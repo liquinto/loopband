@@ -792,8 +792,9 @@ async function routeScreen(current, id) {
     map?.ghost(ghostAt);
     if (!on) return;
     const gap = walked - earlier.at(seconds), far = Math.abs(gap) < 0.995 ? `${Math.round(Math.abs(gap) * 1000)} m` : km(Math.abs(gap));
-    gapLine.textContent = seconds > earlier.seconds ? `Last time you stopped at ${km(earlier.km)}`
-      : Math.abs(gap) < 0.005 ? "Side by side with your last walk" : `${far} ${gap > 0 ? "ahead of" : "behind"} your last walk`;
+    const [short, rest] = seconds > earlier.seconds ? [`Last time: ${km(earlier.km)}`, ""]
+      : Math.abs(gap) < 0.005 ? ["Side by side", " with your last walk"] : gap > 0 ? [`${far} ahead`, " of your last walk"] : [`${far} behind`, " your last walk"];
+    gapLine.replaceChildren(short, h("span", { class: "wordy" }, rest));  // a phone shows only the first part
   };
   const wakeGhost = () => {
     if (!earlier) api.lastPace().then(w => { if (w && current()) earlier = past.follow(w); }).catch(() => {});  // the next second shows it
@@ -1016,20 +1017,28 @@ async function routeScreen(current, id) {
     tour(true);
     follow(true);
   };
+  /** On a phone: opens the buttons that you rarely need while you walk. */
+  const moreButton = () => {
+    const b = h("button", { type: "button", class: "more", "aria-label": "More buttons", "aria-expanded": "false", onclick: () => {
+      b.setAttribute("aria-expanded", String(b.closest(".live").classList.toggle("open")));
+    } }, "⋯");
+    return b;
+  };
+  const showPace = (el, kmh) => el.replaceChildren(fmt(kmh), h("small", {}, " km/h"));
   const bySpeed = () => { live.set(id, live.start()); walking(); };
   const clock = s => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
   /** Distance and speed come from the treadmill, over this device's own Bluetooth. */
   function withTreadmill(choosing) {
     closeUp();
-    const distance = h("span"), time = h("p", { class: "soft num" }), state = h("p", { role: "status" });
+    const distance = h("span"), time = h("p", { class: "soft num" }), state = h("p", { class: "state", role: "status" });
     let last = null;
     const problem = errorLine();
     choosing?.catch(e => { problem.textContent = chooseProblem(e); });
     const press = (button, speed) => belt.treadmill.press(button, speed);
     const choose = h("button", { type: "button", class: "main", onclick: () => { problem.textContent = ""; if (!hasBluetooth()) return bluetoothDialog(() => byHand.click()); belt.treadmill.choose().catch(e => { problem.textContent = chooseProblem(e); }); } }, "Connect treadmill");
     const moving = () => ["starting", "running"].includes(last?.belt?.state);
-    const finish = h("button", { type: "button", class: "main", disabled: true, onclick: () => busy(finish, problem, async () => {
+    const finish = h("button", { type: "button", class: "main finish", disabled: true, onclick: () => busy(finish, problem, async () => {
       if (moving()) await press("stop");
       saveWalkDialog(route, "treadmill", { id: last.client_id, km: last.km, ms: last.seconds * 1000, trace: belt.trace }, r => { letGo(); saved(r); });
     }) }, "Finish");
@@ -1045,7 +1054,7 @@ async function routeScreen(current, id) {
     let wanted = null, sending;
     const setPace = kmh => {
       wanted = Math.round(Math.min(last.belt.highest, Math.max(last.belt.lowest, kmh)) * 10) / 10;
-      pace.textContent = `${fmt(wanted)} km/h`;
+      showPace(pace, wanted);
       clearTimeout(sending);
       sending = setTimeout(async () => {  // wait a moment, so a few quick presses become one change
         problem.textContent = "";
@@ -1085,7 +1094,8 @@ async function routeScreen(current, id) {
       startBelt.hidden = !["ready", "paused"].includes(now?.state);
       stopBelt.hidden = !["starting", "running"].includes(now?.state);
       paceBox.hidden = now?.state !== "running";
-      if (now && wanted === null) pace.textContent = `${fmt(now.target ?? last.speed)} km/h`;
+      if (now && wanted === null) showPace(pace, now.target ?? last.speed);
+      box.classList.toggle("moving", moving() && connected);
       finish.textContent = moving() ? "Stop belt and finish" : "Finish";
       discard.hidden = moving();
       const text = !connected ? messages[last.status]
@@ -1100,9 +1110,10 @@ async function routeScreen(current, id) {
       haunt(last.seconds, last.km);
       tellOthers();
     }
-    action.replaceChildren(h("section", { class: "live", "aria-label": "Walk in progress" },
-      h("div", { class: "figures" }, h("p", { class: "big num" }, distance, h("small", {}, " km")), time, gapLine), paceBox, h("div", { class: "go" }, choose, startBelt, stopBelt, finish),
-      h("div", { class: "notes" }, state, problem, byHand, ghostSwitch, discard)));
+    const box = h("section", { class: "live", "aria-label": "Walk in progress" },
+      h("div", { class: "figures" }, h("p", { class: "big num" }, distance, h("small", {}, " km")), time, gapLine), paceBox, h("div", { class: "go" }, choose, startBelt, stopBelt, finish), moreButton(),
+      h("div", { class: "notes" }, state, problem, h("div", { class: "options" }, byHand, ghostSwitch, discard)));
+    action.replaceChildren(box);
     startBelt.hidden = stopBelt.hidden = paceBox.hidden = true;
     distance.textContent = fmt(0, 2);
     state.textContent = messages.choose;
@@ -1126,14 +1137,15 @@ async function routeScreen(current, id) {
       const n = live.now(w), s = Math.floor(n.ms / 1000);
       distance.textContent = fmt(n.km, 2);
       time.textContent = `${clock(s)}${w.since ? "" : ", paused"}`;
-      speed.textContent = `${fmt(w.speed)} km/h`;
+      showPace(speed, w.speed);
+      box.classList.toggle("moving", Boolean(w.since));
       pause.textContent = w.since ? "Pause" : "Continue";
       show(Math.min(route.total_km, route.at_km + n.km * (conditions?.factor ?? 1)));
       haunt(n.ms / 1000, n.km);
       if (past.note(w.trace ??= [], n.ms / 1000, n.km)) live.set(id, w);
       if (w.since) tellOthers();
     }
-    action.replaceChildren(h("section", { class: "live", "aria-label": "Walk in progress" },
+    const box = h("section", { class: "live", "aria-label": "Walk in progress" },
       h("div", { class: "figures" }, h("p", { class: "big num" }, distance, h("small", {}, " km")), time, gapLine),
       h("div", { class: "pace" },
         h("div", { class: "speed" },
@@ -1141,12 +1153,13 @@ async function routeScreen(current, id) {
           h("button", { type: "button", "aria-label": "Faster", onclick: () => faster(0.1) }, "+")),
         h("div", { class: "row even presets" }, [3, 4, 5, 6].map(v => h("button", { type: "button", class: "quiet", "aria-label": `${v} km/h`, onclick: () => faster(v - w.speed) }, String(v))))),
       h("div", { class: "go" }, pause,
-        h("button", { type: "button", class: "main", onclick: () => {
+        h("button", { type: "button", class: "main finish", onclick: () => {
           update({ running: false });
           saveWalkDialog(route, "live", w, r => { live.clear(id); saved(r); });
-        } }, "Finish")),
-      h("div", { class: "notes" }, h("p", { class: "soft" }, "Keep this speed the same as your treadmill's."), ghostSwitch, h("button", { type: "button", class: "quiet danger", onclick: () =>
+        } }, "Finish")), moreButton(),
+      h("div", { class: "notes" }, h("p", { class: "soft state" }, "Keep this speed the same as your treadmill's."), h("div", { class: "options" }, ghostSwitch, h("button", { type: "button", class: "quiet danger", onclick: () =>
         confirmDialog("Discard this walk?", "The distance of this walk won't be saved.", "Discard walk", async () => { live.clear(id); idle(); }) }, "Discard"))));
+    action.replaceChildren(box);
     draw();
     clearInterval(ticking);
     ticking = setInterval(draw, 1000);

@@ -200,6 +200,8 @@ main:has(> .split) { flex: 1; display: flex; flex-direction: column; }
 /* the walking screen */
 .live { display: grid; gap: 1rem; }
 .live .go { display: grid; gap: .7rem; }
+.options { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
+.more { display: none; }
 .live .notes { display: flex; flex-wrap: wrap; gap: .2rem 1rem; align-items: center; }
 .touring { height: 100dvh; overflow: hidden; }
 .touring #top, .tour .panel { display: none; }
@@ -339,3 +341,40 @@ legend { padding: 0; font-weight: 700; margin-bottom: .3rem; }
 .comments li > div { min-width: 0; overflow-wrap: anywhere; }
 .walks .amount .small { padding-inline: 0; min-height: 2rem; }
 .byline { flex-wrap: nowrap; align-items: flex-start; }
+
+/* the walking screen on a phone: one slim bar, so the route and the places get the room */
+@media (max-width: 40rem), (orientation: landscape) and (max-height: 30rem) {
+  .tour .live { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .4rem; border-top-width: 3px; padding: .4rem max(.6rem, env(safe-area-inset-right)) max(.4rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); }
+  .tour .go { display: contents; }
+  .tour .figures { flex: 1 1 0; min-width: 5rem; white-space: nowrap; }
+  .tour .big { font-size: 1.65rem; }
+  .tour .big small { font-size: .85rem; }
+  .tour .figures p + p { font-size: .85rem; line-height: 1.25; }
+  .wordy { display: none; }
+  .tour .live button { min-height: 2.75rem; padding: .3rem .8rem .2rem; font-size: 1rem; }
+  .tour .speed { grid-template-columns: 2.75rem 2.3rem 2.75rem; gap: .15rem; }
+  .tour .speed button { padding: 0; font-size: 1.4rem; }
+  .tour .speed b { font-size: 1.15rem; line-height: 1; }
+  .tour .speed small { display: block; font-size: .72rem; font-weight: 500; color: var(--soft); }
+  .tour .live .go .stop { min-width: 0; min-height: 2.75rem; padding-inline: .7rem; font-size: 1.1rem; }
+  .tour .live .more { display: none; padding: 0; width: 2rem; border-color: transparent; font-size: 1.4rem; }
+  .tour .moving .more { display: inline-flex; }
+  .tour .live .notes { flex-basis: 100%; font-size: .9rem; line-height: 1.3; gap: 0 1rem; }
+  .tour .notes button { min-height: 2.5rem; font-size: .95rem; }
+  .tour .finish:disabled, .tour .moving:not(.open) .finish, .tour .moving:not(.open) .options, .tour .moving .state { display: none; }
+  .tour .moving.open .finish { order: 1; flex: 1 1 100%; }
+  .tour .moving.open .notes { order: 2; }
+  .tour .mapbar .view { font-size: .85rem; min-height: 2.1rem; padding: .3rem .6rem .2rem; }
+  .tour .leaflet-control-zoom, .tour .maplibregl-ctrl-top-left { display: none; }  /* two fingers do this on a phone */
+  .tour .words { padding: .5rem .8rem .4rem; gap: .1rem; }
+  .tour .words h2 { font-size: 1.2rem; }
+  .tour .where { font-size: .95rem; }
+  .tour .tale { font-size: .98rem; line-height: 1.35; -webkit-line-clamp: 4; }
+  .tour .words .credit { font-size: .68rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 40rem) and (orientation: portrait) { .split.tour.told { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto; } }
+@media (orientation: landscape) and (max-height: 30rem) { .tour .tale { -webkit-line-clamp: 3; } }
+/* keep some of the photo in sight when there is little height, or when the extra buttons are open */
+@media (max-width: 40rem) and (max-height: 38rem) { .tour .tale { -webkit-line-clamp: 3; } }
+@media (max-width: 40rem), (orientation: landscape) and (max-height: 30rem) { .tour:has(.live.open) .tale { -webkit-line-clamp: 2; } }
+@media (max-width: 23rem) { .tour .figures p + p { font-size: .8rem; } }
