@@ -1291,13 +1291,14 @@ const ago = iso => {
 /** One post on the social page. */
 function postCard(p) {
   const again = async () => {  // only this post, so the page stays where it is
+    await cheering?.catch(() => {});
     const [now] = await api.feed(p.id + 1);
     now?.id === p.id ? card.replaceWith(postCard(now)) : card.remove();
   };
   const map = sharedMap(p.place), error = errorLine();
   map.whenSeen(p.line);
-  let cheered = p.cheered;
-  const cheer = h("button", { type: "button", class: "small", onclick: () => busy(cheer, error, async () => { await api.cheer(p.id, !cheered); cheered = !cheered; label(); }) }), who = h("span", { class: "soft" });
+  let cheered = p.cheered, cheering = null;
+  const cheer = h("button", { type: "button", class: "small", onclick: () => busy(cheer, error, async () => { cheering = api.cheer(p.id, !cheered).then(() => { cheered = !cheered; label(); }); await cheering; }) }), who = h("span", { class: "soft" });
   const label = () => {
     const names = [...cheered ? ["You"] : [], ...p.cheers];
     cheer.textContent = p.mine ? `👏 ${names.length}` : cheered ? "👏 Cheered" : "👏 Cheer";
