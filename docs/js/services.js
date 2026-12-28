@@ -34,7 +34,7 @@ class Cache {
     this.items.set(key, [Date.now(), value]);
   }
 }
-const places = new Cache(1440), names = new Cache(1440), routes = new Cache(60, 20), weathers = new Cache(15), tiles = new Cache(60, 24), photos = new Cache(60);
+const places = new Cache(1440), names = new Cache(1440), routes = new Cache(60, 20), weathers = new Cache(15), tiles = new Cache(60, 24), photos = new Cache(60), articles = new Cache(60, 60);
 
 async function getJson(url, params, what, { seconds = 15, headers = {}, accept = () => false } = {}) {
   try {
@@ -133,6 +133,8 @@ export async function currentWeather([lat, lon]) {
 /** patient: wait and try again when Wikipedia says we're too fast. */
 async function askWiki(params, patient = false, lang = "en") {
   const query = new URLSearchParams({ action: "query", format: "json", formatversion: 2, origin: "*", ...params });
+  const known = articles.get(`${lang} ${query}`);  // so that trying a stretch again only asks what is still missing
+  if (known) return known;
   for (let attempt = 0; attempt < (patient ? 6 : 1); attempt++) {
     await wikiTurn();
     let r;
@@ -144,7 +146,9 @@ async function askWiki(params, patient = false, lang = "en") {
     }
     if (r.status === 429 && patient) { await wait((Math.min(60, Number(r.headers.get("Retry-After")) || 10) + 1) * 1000); continue; }
     if (!r.ok) throw new Error("Wikipedia isn't answering right now.");
-    return (await r.json()).query ?? {};
+    const answer = (await r.json()).query ?? {};
+    articles.put(`${lang} ${query}`, answer);
+    return answer;
   }
   throw new Error("Wikipedia is too busy right now.");
 }
@@ -241,26 +245,40 @@ export async function findLandmarks(points, startName, endName) {
 
 const DULL = /^(list|timeline|embassy|murder|death|attack|bombing|battle|siege|liberation|fall|treaty) |station$|\bschool\b|\b(line|street) \d/i;
 
-/** Stories for a stretch of route: places with a photo, a few minutes' walk apart. */
+const APART = 0.05, MOST_STORIES = 32;  // km between two stories, just under a minute of walking; and the most per stretch
+
+/** Which stories to tell: the best ones first, as long as they aren't too close to each other.
+ *  options: [title, worth, km]. taken: km of stories there are already. */
+export function spread(options, taken = [], most = MOST_STORIES) {
+  const chosen = [], spots = [...taken];
+  for (const o of [...options].sort((a, b) => b[1] - a[1])) {
+    if (spots.length >= most) break;
+    if (spots.every(km => Math.abs(o[2] - km) >= APART)) { chosen.push(o); spots.push(o[2]); }
+  }
+  return chosen;
+}
+
+/** Stories for a stretch of route: places with a photo along the way. Many in a city full of
+ *  sights, few in the countryside. */
 export async function findStories(part, languages) {
   const low = part[0][2], high = part.at(-1)[2], stories = [];
   for (const lang of new Set(languages)) {
     if (stories.length >= (high - low) * 1.5) break;
-    const options = new Map();
-    for (const share of high - low > 0.8 ? [1 / 6, 1 / 2, 5 / 6] : [1 / 2]) {
-      const found = await askWiki(around(geo.position(part, low + (high - low) * share), 700, 50), true, lang);
+    const options = new Map(), wide = high - low > 0.8 ? 3 : 1, looks = Array.from({ length: wide }, (_, i) => [low + (high - low) * (i + 0.5) / wide, 700]);
+    for (const [km, radius] of looks) {  // grows while it runs
+      const found = await askWiki(around(geo.position(part, km), radius, 50), true, lang);
+      // Wikipedia gives the 50 nearest. In a city those are all around the corner, so look between as well.
+      if (radius > 300 && (found.pages ?? []).length >= 48) for (const by of [-0.23, 0, 0.23]) looks.push([Math.min(high, Math.max(low, km + by)), 260]);
       for (const p of found.pages ?? []) {
         if (!isPhoto(p.pageimage) || !p.coordinates || DULL.test(p.title)) continue;
         const [at, away] = geo.nearest(part, spotOf(p));
         if (away < 0.5) options.set(p.title, [(p.length ?? 0) / (1 + 3 * away), at, spotOf(p)]);
       }
     }
-    const chosen = [];
-    for (const [title, [, at, spot]] of [...options].sort((a, b) => b[1][0] - a[1][0])) {
-      if (chosen.length < 9 && [...stories, ...chosen.map(c => c.story)].every(s => Math.abs(at - s.km) >= 0.22)) {
-        chosen.push({ title, story: { article: lang === "en" ? title : `${lang}:${title}`, name: title.replace(/ \(.*\)|, .*/g, ""), lat: spot[0], lon: spot[1], km: Number(at.toFixed(3)) } });
-      }
-    }
+    const chosen = spread([...options].map(([title, [worth, at]]) => [title, worth, at]), stories.map(s => s.km)).map(([title, , at]) => {
+      const [lat, lon] = options.get(title)[2];
+      return { title, story: { article: lang === "en" ? title : `${lang}:${title}`, name: title.replace(/ \(.*\)|, .*/g, ""), lat, lon, km: Number(at.toFixed(3)) } };
+    });
     const found = chosen.length ? await fetchCards(chosen.map(c => c.title), true, lang, 3) : {};
     for (const { title, story } of chosen) {
       const card = found[title];

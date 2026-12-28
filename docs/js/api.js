@@ -310,7 +310,7 @@ async function told(route, found, low, high) {
   for (const s of [...landmarks, ...found]) if (s.km >= low && s.km <= high && s.photo && s.story && !once.has(s.article)) once.set(s.article, s);
   return [...once.values()].sort((a, b) => a.km - b.km);
 }
-const storyKind = () => `story-${services.language()}`;
+const storyKind = () => `stories-${services.language()}`;
 const findStories = part => services.findStories(part, ["en", services.language()]);
 
 /** What to tell about in the next few kilometres. */

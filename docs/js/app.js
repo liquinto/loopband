@@ -127,13 +127,27 @@ function pickUpBelt(route) {
 const chooseProblem = e => e.name === "NotFoundError" ? "" : `Bluetooth didn't work: ${e.message}`;  // NotFoundError: closed the list
 const notChosen = e => { const text = chooseProblem(e); if (text) toast(text); };
 
+const onIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const bluefy = text => h("a", { href: "https://apps.apple.com/app/id1492822055", target: "_blank", rel: "noopener" }, text);
+const copyAddress = () => { const b = h("button", { type: "button", onclick: () => busy(b, null, async () => { await navigator.clipboard.writeText(location.origin + location.pathname); toast("Copied. Paste it in Bluefy's address bar."); }) }, "Copy the address"); return b; };
+
+/** On an iPhone, say from the start which browser the treadmill needs. */
+function iphoneTip() {
+  if (!onIphone() || hasBluetooth() || localStorage.getItem("nobluefy")) return null;
+  const card = h("section", { class: "card stack" }, h("h2", {}, "Using your treadmill with this iPhone or iPad?"),
+    h("p", {}, "Open LoopBand in the free app Bluefy. Safari, Chrome and other browsers here can't use Bluetooth. Everything else works in this browser too."),
+    h("div", { class: "row" }, h("a", { class: "button", href: "https://apps.apple.com/app/id1492822055", target: "_blank", rel: "noopener" }, "Get Bluefy"), copyAddress(),
+      h("button", { type: "button", class: "quiet", onclick: () => { localStorage.setItem("nobluefy", "1"); card.remove(); } }, "Don't show again")));
+  return card;
+}
+
 function bluetoothDialog(bySpeed) {
-  const phone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const phone = onIphone();
   const d = openDialog(h("h2", {}, "This browser can't reach the treadmill"),
-    phone ? h("p", {}, "Safari and other browsers on an iPhone or iPad can't use Bluetooth. The free app ", h("a", { href: "https://apps.apple.com/app/id1492822055", target: "_blank", rel: "noopener" }, "Bluefy"), " can: open this page there and log in.")
+    phone ? h("p", {}, "Safari, Chrome and other browsers on an iPhone or iPad can't use Bluetooth. The free app ", bluefy("Bluefy"), " can: open this page there and log in.")
       : h("p", {}, "Open LoopBand in Chrome or Edge to read the distance from the treadmill."),
     h("p", {}, "You can also set the speed yourself, and keep it the same as the treadmill's."),
-    h("div", { class: "row" }, h("button", { type: "button", class: "main", onclick: () => { d.close(); bySpeed(); } }, "Set the speed myself"),
+    h("div", { class: "row" }, h("button", { type: "button", class: "main", onclick: () => { d.close(); bySpeed(); } }, "Set the speed myself"), phone ? copyAddress() : null,
       h("button", { type: "button", class: "quiet", onclick: () => d.close() }, "Cancel")));
 }
 
@@ -335,6 +349,7 @@ async function dashboardScreen(current) {
   const compare = !d.last_week_km ? "" : Math.abs(more) < 0.05 ? "The same as all of last week." : more > 0 ? `${km(more)} more than all of last week.` : `${km(-more)} to go to match last week.`;
   main.replaceChildren(h("div", { class: "page wide stack" },
     h("h1", { class: "hidden" }, "Dashboard"),
+    iphoneTip(),
     d.safe ? null : h("section", { class: "card row spread" }, h("div", {}, h("h2", {}, "Get a recovery code"), h("p", {}, "With this code you can choose a new password if you ever forget yours.")), safe),
     h("section", { class: "card hero" },
       h("div", {}, h("p", {}, `${user.name}, this week you walked`), h("p", { class: "big num" }, fmt(d.week_km, d.week_km < 100 ? 1 : 0), h("small", {}, " km")), compare && !d.goal_km ? h("p", { class: "soft" }, compare) : null, goal(d)),
@@ -826,7 +841,7 @@ async function routeScreen(current, id) {
 
   // ---------- the guide: tells you about what you pass while you walk ----------
 
-  const STAYS = 35, PAUSE = 100;   // seconds a story stays, and the least time between two stories
+  const STAYS = 32, PAUSE = 12;    // seconds a story stays, and the least time between two stories
   const seenKey = `seen:${user.id}:${id}`;
   let told = [];
   try { told = JSON.parse(localStorage.getItem(seenKey)) ?? []; } catch { /* start with an empty list */ }
